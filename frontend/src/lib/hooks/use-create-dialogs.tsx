@@ -7,7 +7,7 @@ import { GeneratePodcastDialog } from '@/components/podcasts/GeneratePodcastDial
 
 interface CreateDialogsContextType {
   openSourceDialog: () => void
-  openNotebookDialog: () => void
+  sunriseNoteDialog: () => void
   openPodcastDialog: () => void
 }
 
@@ -15,24 +15,24 @@ const CreateDialogsContext = createContext<CreateDialogsContextType | null>(null
 
 export function CreateDialogsProvider({ children }: { children: ReactNode }) {
   const [sourceDialogOpen, setSourceDialogOpen] = useState(false)
-  const [notebookDialogOpen, setNotebookDialogOpen] = useState(false)
+  const [sunriseNoteDialogOpen, setSunriseNoteDialogOpen] = useState(false)
   const [podcastDialogOpen, setPodcastDialogOpen] = useState(false)
 
   const openSourceDialog = useCallback(() => setSourceDialogOpen(true), [])
-  const openNotebookDialog = useCallback(() => setNotebookDialogOpen(true), [])
+  const sunriseNoteDialog = useCallback(() => setSunriseNoteDialogOpen(true), [])
   const openPodcastDialog = useCallback(() => setPodcastDialogOpen(true), [])
 
   return (
     <CreateDialogsContext.Provider
       value={{
         openSourceDialog,
-        openNotebookDialog,
+        sunriseNoteDialog,
         openPodcastDialog,
       }}
     >
       {children}
       <AddSourceDialog open={sourceDialogOpen} onOpenChange={setSourceDialogOpen} />
-      <CreateNotebookDialog open={notebookDialogOpen} onOpenChange={setNotebookDialogOpen} />
+      <CreateNotebookDialog open={sunriseNoteDialogOpen} onOpenChange={setSunriseNoteDialogOpen} />
       <GeneratePodcastDialog open={podcastDialogOpen} onOpenChange={setPodcastDialogOpen} />
     </CreateDialogsContext.Provider>
   )

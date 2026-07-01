@@ -59,7 +59,7 @@ vi.mock('@/lib/stores/sidebar-store', () => ({
 vi.mock('@/lib/hooks/use-create-dialogs', () => ({
   useCreateDialogs: vi.fn(() => ({
     openSourceDialog: vi.fn(),
-    openNotebookDialog: vi.fn(),
+    sunriseNoteDialog: vi.fn(),
     openPodcastDialog: vi.fn(),
   })),
 }))

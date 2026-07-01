@@ -82,7 +82,7 @@ export function AppSidebar() {
   const pathname = usePathname()
   const { logout } = useAuth()
   const { isCollapsed, toggleCollapse } = useSidebarStore()
-  const { openSourceDialog, openNotebookDialog, openPodcastDialog } = useCreateDialogs()
+  const { openSourceDialog, sunriseNoteDialog, openPodcastDialog } = useCreateDialogs()
 
   const [createMenuOpen, setCreateMenuOpen] = useState(false)
   const [isMac, setIsMac] = useState(true) // Default to Mac for SSR
@@ -98,7 +98,7 @@ export function AppSidebar() {
     if (target === 'source') {
       openSourceDialog()
     } else if (target === 'notebook') {
-      openNotebookDialog()
+      sunriseNoteDialog()
     } else if (target === 'podcast') {
       openPodcastDialog()
     }

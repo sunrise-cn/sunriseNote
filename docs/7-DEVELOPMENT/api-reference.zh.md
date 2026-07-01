@@ -1,6 +1,6 @@
 # API 参考
 
-Open Notebook 的完整 REST API。所有端点由 API 后端提供（默认：`http://localhost:5055`）。
+Sunrise Note 的完整 REST API。所有端点由 API 后端提供（默认：`http://localhost:5055`）。
 
 **基础 URL**：`http://localhost:5055`（开发）或环境特定的生产 URL
 
@@ -101,7 +101,7 @@ curl http://localhost:5055/api/notebooks \
 curl -H "Authorization: Bearer your_password" http://localhost:5055/api/notebooks
 ```
 
-密码通过 `OPEN_NOTEBOOK_PASSWORD` 环境变量配置。
+密码通过 `SUNRISE_NOTE_PASSWORD` 环境变量配置。
 
 > **📖 参见 [安全配置](../5-CONFIGURATION/security.zh.md)** 获取完整认证设置、API 示例和生产加固。
 

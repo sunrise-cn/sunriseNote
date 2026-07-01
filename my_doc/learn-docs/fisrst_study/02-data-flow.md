@@ -1,6 +1,6 @@
 # 数据流动
 
-本文档通过几个典型用户场景，梳理 Open Notebook 中数据从前端到后端、再到数据库与 AI 提供商的完整流动路径。
+本文档通过几个典型用户场景，梳理 Sunrise Note 中数据从前端到后端、再到数据库与 AI 提供商的完整流动路径。
 
 ---
 
@@ -57,10 +57,10 @@ api/routers/notebooks.py  →  notebook_service.create_notebook()
 api/notebook_service.py  →  Notebook(name, description).save()
     │
     ▼
-open_notebook/domain/notebook.py  →  ObjectModel.save()
+sunrise_note/domain/notebook.py  →  ObjectModel.save()
     │
     ▼
-open_notebook/database/repository.py  →  repo_create("notebook", data)
+sunrise_note/database/repository.py  →  repo_create("notebook", data)
     │
     ▼
 SurrealDB：INSERT INTO notebook {...}
@@ -100,7 +100,7 @@ api/sources_service.py
     ├─► 创建 Source 记录（状态为 processing）
     │       │
     │       ▼
-    │   open_notebook/domain/notebook.py  →  Source.save()
+    │   sunrise_note/domain/notebook.py  →  Source.save()
     │       │
     │       ▼
     │   repo_create("source", {...})
@@ -133,7 +133,7 @@ api/sources_service.py
 process_source_command
     │
     ▼
-open_notebook/graphs/source.py  →  source_graph.ainvoke(...)
+sunrise_note/graphs/source.py  →  source_graph.ainvoke(...)
     │
     ├─ 节点：content_process
     │       │
@@ -159,7 +159,7 @@ open_notebook/graphs/source.py  →  source_graph.ainvoke(...)
     └─ 节点：transform_content（可选）
             │
             ▼
-        open_notebook/graphs/transformation.py
+        sunrise_note/graphs/transformation.py
             │
             ▼
         对每个 Transformation 执行 LLM 转换
@@ -200,7 +200,7 @@ api/routers/search.py  →  POST /api/search
 api/search_service.py
     │
     ▼
-open_notebook/graphs/ask.py  →  ask_graph.ainvoke(...)
+sunrise_note/graphs/ask.py  →  ask_graph.ainvoke(...)
     │
     ├─ 节点：entry
     │       │
@@ -211,7 +211,7 @@ open_notebook/graphs/ask.py  →  ask_graph.ainvoke(...)
     ├─ 节点：retrieve（并行）
     │       │
     │       ▼
-    │   open_notebook/domain/notebook.py  →  vector_search(term, ...)
+    │   sunrise_note/domain/notebook.py  →  vector_search(term, ...)
     │       │
     │       ▼
     │   SurrealDB：SELECT * FROM source WHERE embedding <|...|> ...
@@ -261,7 +261,7 @@ api/routers/chat.py
 api/chat_service.py
     │
     ▼
-open_notebook/graphs/chat.py  →  chat_graph.ainvoke(...)
+sunrise_note/graphs/chat.py  →  chat_graph.ainvoke(...)
     │
     ├─ 构建 system_prompt：Prompter("chat/system")
     │   注入：notebook 上下文、选定 source/note 上下文
@@ -271,7 +271,7 @@ open_notebook/graphs/chat.py  →  chat_graph.ainvoke(...)
     └─ 调用 LLM
             │
             ▼
-        open_notebook/ai/provision.py  →  provision_langchain_model()
+        sunrise_note/ai/provision.py  →  provision_langchain_model()
             │
             ▼
         Esperanto → 对应 AI Provider
@@ -372,12 +372,12 @@ api/routers/credentials.py
     ├─ POST /api/credentials/{id}/test
     │       │
     │       ▼
-    │   open_notebook/ai/connection_tester.py  →  最小化 API 调用验证
+    │   sunrise_note/ai/connection_tester.py  →  最小化 API 调用验证
     │
     ├─ POST /api/credentials/{id}/discover
     │       │
     │       ▼
-    │   open_notebook/ai/model_discovery.py  →  拉取模型列表
+    │   sunrise_note/ai/model_discovery.py  →  拉取模型列表
     │
     └─ POST /api/credentials/{id}/register-models
             │

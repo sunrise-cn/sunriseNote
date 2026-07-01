@@ -1,7 +1,7 @@
 # UI 端到端验证报告
 
 验证时间：2026-07-02
-验证环境：Docker Compose（SurrealDB + Open Notebook v1.10.0）
+验证环境：Docker Compose（SurrealDB + Sunrise Note v1.10.0）
 AI Provider：SiliconFlow（`openai_compatible`）
 模型：
 - 默认对话模型：`deepseek-ai/DeepSeek-V3`
@@ -36,7 +36,7 @@ AI Provider：SiliconFlow（`openai_compatible`）
 
 ### 1. 自动化输入时的中文编码显示异常
 - **现象**：通过 `kimi-webbridge` 的 `evaluate` 自动填充中文标题/问题时，页面显示为乱码（如 `SiliconFlow ç®€ä»‹`）。
-- **原因**：这是自动化脚本在浏览器端设置表单值时的编码问题，**并非 Open Notebook 应用本身的 bug**。
+- **原因**：这是自动化脚本在浏览器端设置表单值时的编码问题，**并非 Sunrise Note 应用本身的 bug**。
 - **佐证**：应用自身的所有中文 UI 标签、模型返回的中文回答均正常显示；API 日志返回 200 OK，回答内容正确。
 
 ### 2. 播客默认模型迁移警告（已知）
@@ -48,4 +48,4 @@ AI Provider：SiliconFlow（`openai_compatible`）
 
 ## 结论
 
-SiliconFlow 通过 `openai_compatible` 方式接入 Open Notebook 后，**核心功能（Chat、Ask、Search、来源嵌入）均已正常工作**。当前模型配置（`deepseek-ai/DeepSeek-V3` + `BAAI/bge-m3`）适合中文场景，无需更换。
+SiliconFlow 通过 `openai_compatible` 方式接入 Sunrise Note 后，**核心功能（Chat、Ask、Search、来源嵌入）均已正常工作**。当前模型配置（`deepseek-ai/DeepSeek-V3` + `BAAI/bge-m3`）适合中文场景，无需更换。

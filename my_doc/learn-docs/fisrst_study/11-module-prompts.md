@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Prompts 模块位于 `prompts/`，是 Open Notebook 的**提示词模板仓库**。它使用 Jinja2 模板将提示工程与 Python 应用逻辑分离，便于：
+Prompts 模块位于 `prompts/`，是 Sunrise Note 的**提示词模板仓库**。它使用 Jinja2 模板将提示工程与 Python 应用逻辑分离，便于：
 
 - 统一管理提示词。
 - 复用多阶段提示链。

@@ -16,13 +16,13 @@
 ### 1. 克隆仓库
 
 ```bash
-git clone https://github.com/lfnovo/open-notebook.git
-cd open-notebook
+git clone https://github.com/sunrise-cn/sunriseNote.git
+cd sunrise-note
 
 # 如果你 fork 了：
-git clone https://github.com/YOUR_USERNAME/open-notebook.git
-cd open-notebook
-git remote add upstream https://github.com/lfnovo/open-notebook.git
+git clone https://github.com/YOUR_USERNAME/sunrise-note.git
+cd sunrise-note
+git remote add upstream https://github.com/sunrise-cn/sunriseNote.git
 ```
 
 ### 2. 安装 Python 依赖
@@ -37,8 +37,8 @@ uv pip install python-magic
 如果你更喜欢用 **Conda** 管理环境：
 
 ```bash
-conda create -n open-notebook python=3.11 -y
-conda activate open-notebook
+conda create -n sunrise-note python=3.11 -y
+conda activate sunrise-note
 conda install -c conda-forge uv nodejs -y
 uv sync
 ```
@@ -58,7 +58,7 @@ make database
 ```bash
 cp .env.example .env
 # 编辑 .env 并设置：
-# OPEN_NOTEBOOK_ENCRYPTION_KEY=my-secret-key
+# SUNRISE_NOTE_ENCRYPTION_KEY=my-secret-key
 ```
 
 启动应用后，通过浏览器中的 **Manage → Models** UI 配置 AI 提供商。
@@ -184,4 +184,4 @@ uv run uvicorn api.main:app --port 5056
 ## 获取帮助
 
 - **Discord**：[社区](https://discord.gg/37XJPXfz2w)
-- **Issues**：[GitHub Issues](https://github.com/lfnovo/open-notebook/issues)
+- **Issues**：[GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues)

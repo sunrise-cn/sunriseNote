@@ -55,7 +55,7 @@ docker compose restart
 **如果仍有问题：**
 - 确保密钥没有额外空格
 - 从提供商后台生成新密钥
-- 检查 docker-compose.yml 中是否设置了 `OPEN_NOTEBOOK_ENCRYPTION_KEY`
+- 检查 docker-compose.yml 中是否设置了 `SUNRISE_NOTE_ENCRYPTION_KEY`
 - 参见 [AI 与聊天问题](ai-chat-issues.md)
 
 ---
@@ -301,4 +301,4 @@ environment:
 
 ---
 
-**还解决不了？** 加入 [Discord](https://discord.gg/37XJPXfz2w) 或提交 [GitHub Issue](https://github.com/lfnovo/open-notebook/issues)。
+**还解决不了？** 加入 [Discord](https://discord.gg/37XJPXfz2w) 或提交 [GitHub Issue](https://github.com/sunrise-cn/sunriseNote/issues)。

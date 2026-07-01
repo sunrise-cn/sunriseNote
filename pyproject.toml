@@ -1,5 +1,5 @@
 [project]
-name = "open-notebook"
+name = "sunrise-note"
 version = "1.10.0"
 description = "An open source implementation of a research assistant, inspired by Google Notebook LM"
 authors = [
@@ -44,10 +44,10 @@ dependencies = [
 ]
 
 [tool.setuptools]
-package-dir = {"open_notebook" = "open_notebook"}
+package-dir = {"sunrise_note" = "sunrise_note"}
 
 [tool.setuptools.package-data]
-open_notebook = ["ai/assets/*"]
+sunrise_note = ["ai/assets/*"]
 
 
 [project.optional-dependencies]

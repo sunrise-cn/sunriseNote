@@ -1,6 +1,6 @@
-# Open Notebook Windows Installation Guide (Native, No Docker)
+# Sunrise Note Windows Installation Guide (Native, No Docker)
 
-This guide documents how to install and run [Open Notebook](https://github.com/lfnovo/open-notebook) on Windows **natively without Docker or WSL**.
+This guide documents how to install and run [Sunrise Note](https://github.com/sunrise-cn/sunriseNote) on Windows **natively without Docker or WSL**.
 
 ## Who Is This For?
 
@@ -31,8 +31,8 @@ This guide documents how to install and run [Open Notebook](https://github.com/l
 
    ```bash
    cd %USERPROFILE%\Projects  # or your preferred location
-   git clone https://github.com/lfnovo/open-notebook.git
-   cd open-notebook
+   git clone https://github.com/sunrise-cn/sunriseNote.git
+   cd sunrise-note
    uv sync
    cd frontend && npm install && cd ..
    ```
@@ -49,27 +49,27 @@ This guide documents how to install and run [Open Notebook](https://github.com/l
      SURREAL_URL="ws://127.0.0.1:8000/rpc"
      ```
 
-3. **Edit `start-open-notebook.bat`:**
+3. **Edit `start-sunrise-note.bat`:**
 
    - Update `ROOT` and `DATA_ROOT` paths to match your setup
-   - Place in parent directory of `open-notebook`
+   - Place in parent directory of `sunrise-note`
 
-4. **Run:** Double-click `start-open-notebook.bat`
+4. **Run:** Double-click `start-sunrise-note.bat`
 
 ## Directory Structure (Recommended)
 
 ```
 YourProjectsFolder\
-├── open-notebook\           # Source code (git clone)
+├── sunrise-note\           # Source code (git clone)
 │   ├── .venv\               # Python virtual environment (created by uv)
 │   ├── frontend\            # Next.js frontend
 │   ├── commands\            # Worker command modules
 │   └── .env                 # Your configuration
-├── open-notebook-data\      # Data storage (SEPARATE from code!)
+├── sunrise-note-data\      # Data storage (SEPARATE from code!)
 │   ├── surrealdb\           # Database files
 │   ├── uploads\             # Uploaded documents
 │   └── sqlite-db\           # LangGraph checkpoints
-└── start-open-notebook.bat  # Launcher script
+└── start-sunrise-note.bat  # Launcher script
 ```
 
 **Why separate data folder?** Prevents accidental data loss when updating/reinstalling code.
@@ -150,12 +150,12 @@ warning: Failed to parse environment file .env at position X
 **Solution:** Keep `DATA_FOLDER` **commented out** in `.env`. Set it via batch file:
 
 ```batch
-set DATA_FOLDER=C:\path\to\open-notebook-data
+set DATA_FOLDER=C:\path\to\sunrise-note-data
 ```
 
 ## Configuration Files
 
-### Modifying `open_notebook/config.py`
+### Modifying `sunrise_note/config.py`
 
 The default `config.py` uses a hardcoded data path. Modify it to read from environment:
 
@@ -175,8 +175,8 @@ DATA_FOLDER = os.environ.get("DATA_FOLDER", "./data")
 SURREAL_URL="ws://127.0.0.1:8000/rpc"
 SURREAL_USER="root"
 SURREAL_PASSWORD="root"
-SURREAL_NAMESPACE="open_notebook"
-SURREAL_DATABASE="open_notebook"
+SURREAL_NAMESPACE="sunrise_note"
+SURREAL_DATABASE="sunrise_note"
 
 # API Keys (uncomment and fill in)
 OPENAI_API_KEY=your-key-here
@@ -200,7 +200,7 @@ Once running, add models in Settings. Common model names:
 When a new version is released:
 
 ```batch
-cd open-notebook
+cd sunrise-note
 git pull
 uv sync
 cd frontend && npm install && cd ..
@@ -239,5 +239,5 @@ Found another Windows-specific issue? Please share your solution!
 
 ---
 
-*Tested on Windows 11 ARM64 with Open Notebook v1.6.0*
+*Tested on Windows 11 ARM64 with Sunrise Note v1.6.0*
 *Created: January 2026*

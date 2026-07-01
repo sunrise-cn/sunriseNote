@@ -1,6 +1,6 @@
 # 快速开始 - 本地且私密（5 分钟）
 
-使用 **Ollama** 让 Open Notebook 运行 100% 本地 AI。无需云端 API 密钥，完全私密。
+使用 **Ollama** 让 Sunrise Note 运行 100% 本地 AI。无需云端 API 密钥，完全私密。
 
 **已经安装了 Ollama？** 请参阅 [外部 Ollama 指南](quick-start-external-ollama.md)。
 
@@ -25,7 +25,7 @@
 
 ## 第二步：创建配置（1 分钟）
 
-创建新文件夹 `open-notebook-local` 并添加以下文件：
+创建新文件夹 `sunrise-note-local` 并添加以下文件：
 
 **docker-compose.yml**：
 ```yaml
@@ -39,19 +39,19 @@ services:
     volumes:
       - ./surreal_data:/mydata
 
-  open_notebook:
-    image: lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: sunrise-cn/sunrise-note:v1-latest
     pull_policy: always
     ports:
       - "8502:8502"
       - "5055:5055"
     environment:
-      - OPEN_NOTEBOOK_ENCRYPTION_KEY=change-me-to-a-secret-string
+      - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
       - SURREAL_URL=ws://surrealdb:8000/rpc
       - SURREAL_USER=root
       - SURREAL_PASSWORD=password
-      - SURREAL_NAMESPACE=open_notebook
-      - SURREAL_DATABASE=open_notebook
+      - SURREAL_NAMESPACE=sunrise_note
+      - SURREAL_DATABASE=sunrise_note
       - OLLAMA_BASE_URL=http://ollama:11434
     volumes:
       - ./notebook_data:/app/data
@@ -75,7 +75,7 @@ services:
 
 ## 第三步：启动服务（1 分钟）
 
-在 `open-notebook-local` 文件夹中打开终端：
+在 `sunrise-note-local` 文件夹中打开终端：
 
 ```bash
 docker compose up -d
@@ -91,27 +91,27 @@ Ollama 至少需要一个语言模型。选择其一：
 
 ```bash
 # 最快且最小（测试推荐）
-docker exec open-notebook-local-ollama-1 ollama pull mistral
+docker exec sunrise-note-local-ollama-1 ollama pull mistral
 
 # 或：质量更好但较慢
-docker exec open-notebook-local-ollama-1 ollama pull neural-chat
+docker exec sunrise-note-local-ollama-1 ollama pull neural-chat
 
 # 或：质量更好，需要更多显存
-docker exec open-notebook-local-ollama-1 ollama pull llama2
+docker exec sunrise-note-local-ollama-1 ollama pull llama2
 ```
 
 下载模型需要 1-5 分钟，取决于网络速度。
 
 ---
 
-## 第五步：访问 Open Notebook
+## 第五步：访问 Sunrise Note
 
 打开浏览器：
 ```
 http://localhost:8502
 ```
 
-你应该能看到 Open Notebook 界面。
+你应该能看到 Sunrise Note 界面。
 
 ---
 
@@ -216,7 +216,7 @@ docker compose up -d
 
 检查 GPU 是否可用：
 ```bash
-docker exec open-notebook-local-ollama-1 ollama ps
+docker exec sunrise-note-local-ollama-1 ollama ps
 ```
 
 然后在 docker-compose.yml 中启用 GPU 并重启：`docker compose restart ollama`
@@ -230,7 +230,7 @@ docker exec open-notebook-local-ollama-1 ollama ps
 1. 下载 LM Studio：https://lmstudio.ai
 2. 打开应用，从库中下载模型
 3. 进入 "Local Server" 标签页，启动服务器（端口 1234）
-4. 在 Open Notebook 中，进入 **Settings** → **API Keys**
+4. 在 Sunrise Note 中，进入 **Settings** → **API Keys**
 5. 点击 **Add Credential** → 选择 **OpenAI-Compatible**
 6. 输入 base URL：`http://host.docker.internal:1234/v1`
 7. 输入 API key：`lm-studio`（占位符）

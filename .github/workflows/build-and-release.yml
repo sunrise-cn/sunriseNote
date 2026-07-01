@@ -16,8 +16,8 @@ permissions:
   packages: write
 
 env:
-  GHCR_IMAGE: ghcr.io/lfnovo/open-notebook
-  DOCKERHUB_IMAGE: lfnovo/open_notebook
+  GHCR_IMAGE: ghcr.io/sunrise-cn/sunrise-note
+  DOCKERHUB_IMAGE: sunrise-cn/sunrise-note
 
 jobs:
   extract-version:

@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Utils 模块位于 `open_notebook/utils/`，提供 Open Notebook 各模块通用的工具函数：
+Utils 模块位于 `sunrise_note/utils/`，提供 Sunrise Note 各模块通用的工具函数：
 
 - 文本分块与内容类型检测。
 - 向量嵌入生成。
@@ -19,7 +19,7 @@ Utils 模块位于 `open_notebook/utils/`，提供 Open Notebook 各模块通用
 ## 2. 目录结构
 
 ```
-open_notebook/utils/
+sunrise_note/utils/
 ├── __init__.py                 # 导出常用工具（如 clean_thinking_content）
 ├── chunking.py                 # 文本分块
 ├── embedding.py                # 嵌入生成
@@ -65,7 +65,7 @@ open_notebook/utils/
 Fernet 加密：
 
 - `get_secret_from_env(name)`：从环境变量或 Docker secrets 文件读取密钥。
-- `encrypt_value(value)`：使用 `OPEN_NOTEBOOK_ENCRYPTION_KEY` 加密。
+- `encrypt_value(value)`：使用 `SUNRISE_NOTE_ENCRYPTION_KEY` 加密。
 - `decrypt_value(value)`：解密。
 - Credential 的 `api_key` 通过此模块加密存储。
 
@@ -140,7 +140,7 @@ Token 计算：
 ## 5. 错误分类示例
 
 ```python
-from open_notebook.utils.error_classifier import classify_error
+from sunrise_note.utils.error_classifier import classify_error
 
 try:
     result = await model.ainvoke(prompt)
@@ -154,7 +154,7 @@ except Exception as e:
 ## 6. 加密示例
 
 ```python
-from open_notebook.utils.encryption import encrypt_value, decrypt_value
+from sunrise_note.utils.encryption import encrypt_value, decrypt_value
 
 encrypted = encrypt_value("sk-...")
 decrypted = decrypt_value(encrypted)
@@ -165,7 +165,7 @@ decrypted = decrypt_value(encrypted)
 ## 7. 嵌入示例
 
 ```python
-from open_notebook.utils.embedding import generate_embedding, generate_embeddings
+from sunrise_note.utils.embedding import generate_embedding, generate_embeddings
 
 # 单条
 embedding = await generate_embedding("hello world")
@@ -190,7 +190,7 @@ embeddings = await generate_embeddings(["text1", "text2", "text3"])
 ## 9. 重要注意事项
 
 - `token_count()` 是估算值，不要用于精确计费。
-- `encrypt_value()` 依赖 `OPEN_NOTEBOOK_ENCRYPTION_KEY`，未设置会报错或警告。
+- `encrypt_value()` 依赖 `SUNRISE_NOTE_ENCRYPTION_KEY`，未设置会报错或警告。
 - `classify_error()` 基于关键字匹配，可能无法覆盖所有提供商的错误格式。
 - `chunk_text()` 默认 1500 字符、225 重叠，适合通用嵌入场景。
 - `generate_embeddings()` 批量大小和重试策略隐藏内部实现，调用方无需关心。

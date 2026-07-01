@@ -144,7 +144,7 @@ class SourceProcessingOutput(BaseModel):
     success: bool
     source_id: str
 
-@command("process_source", app="open_notebook", retry={
+@command("process_source", app="sunrise_note", retry={
     "max_attempts": 5,
     "wait_strategy": "exponential_jitter",
     "stop_on": [ValueError],

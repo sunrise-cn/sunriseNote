@@ -193,7 +193,7 @@
 
 ### 内置转换
 
-Open Notebook 带有预设：
+Sunrise Note 带有预设：
 
 **Summary（摘要）**
 ```

@@ -1,4 +1,4 @@
-# Contributing to Open Notebook
+# Contributing to Sunrise Note
 
 **📍 This file has moved!**
 

@@ -7,7 +7,7 @@
 
 ## 一、文件作用
 
-`Makefile` 是 `make` 工具的配置文件，用于把 Open Notebook 项目开发中常用的复杂命令封装成简单的目标名。
+`Makefile` 是 `make` 工具的配置文件，用于把 Sunrise Note 项目开发中常用的复杂命令封装成简单的目标名。
 
 通过 `make <target>`，开发者可以快速执行：
 
@@ -54,8 +54,8 @@
 VERSION := $(shell grep -m1 version pyproject.toml | cut -d'"' -f2)
 
 # Image names for both registries
-DOCKERHUB_IMAGE := lfnovo/open_notebook
-GHCR_IMAGE := ghcr.io/lfnovo/open-notebook
+DOCKERHUB_IMAGE := sunrise-cn/sunrise-note
+GHCR_IMAGE := ghcr.io/sunrise-cn/sunrise-note
 
 # Build platforms
 PLATFORMS := linux/amd64,linux/arm64
@@ -185,8 +185,8 @@ docker-build-local:
 
 - **作用**：为当前平台构建生产镜像，不推送仓库。
 - **生成标签**：
-  - `lfnovo/open_notebook:<version>`
-  - `lfnovo/open_notebook:local`
+  - `sunrise-cn/sunrise-note:<version>`
+  - `sunrise-cn/sunrise-note:local`
 - `$(shell uname -m)`：显示当前机器架构（如 `arm64`、`x86_64`）。
 
 #### `docker-push`
@@ -306,7 +306,7 @@ worker-restart: worker-stop
 
 ```makefile
 start-all:
-	@echo "🚀 Starting Open Notebook (Database + API + Worker + Frontend)..."
+	@echo "🚀 Starting Sunrise Note (Database + API + Worker + Frontend)..."
 	@echo "📊 Starting SurrealDB..."
 	@docker compose -f docker-compose.dev.yml up -d surrealdb
 	@sleep 3
@@ -339,7 +339,7 @@ start-all:
 
 ```makefile
 stop-all:
-	@echo "🛑 Stopping all Open Notebook services..."
+	@echo "🛑 Stopping all Sunrise Note services..."
 	@pkill -f "next dev" || true
 	@pkill -f "surreal-commands-worker" || true
 	@pkill -f "run_api.py" || true
@@ -355,7 +355,7 @@ stop-all:
 
 ```makefile
 status:
-	@echo "📊 Open Notebook Service Status:"
+	@echo "📊 Sunrise Note Service Status:"
 	@echo "Database (SurrealDB):"
 	@docker compose ps surrealdb 2>/dev/null || echo "  ❌ Not running"
 	@echo "API Backend:"

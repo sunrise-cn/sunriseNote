@@ -1,6 +1,6 @@
 # Change Playbooks
 
-Step-by-step guides for common types of changes in the Open Notebook codebase. Each playbook lists the files to touch **in order**, what to do at each step, and what to test.
+Step-by-step guides for common types of changes in the Sunrise Note codebase. Each playbook lists the files to touch **in order**, what to do at each step, and what to test.
 
 > **For AI agents:** Read the relevant playbook BEFORE implementing. Follow the sequence — skipping steps causes incomplete changes that break other layers.
 
@@ -21,7 +21,7 @@ Step-by-step guides for common types of changes in the Open Notebook codebase. E
 
 | Step | File(s) | What to Do |
 |------|---------|------------|
-| 1 | `open_notebook/domain/<model>.py` | Add field with type hint and default value. Follow existing patterns in the class. |
+| 1 | `sunrise_note/domain/<model>.py` | Add field with type hint and default value. Follow existing patterns in the class. |
 | 2 | `migrations/NNN_<description>.surql` | Create migration. Use next number in sequence. `DEFINE FIELD` for new fields, `UPDATE` for backfilling existing records. |
 | 3 | `api/models.py` | Add field to `*Create`, `*Update` (Optional), and `*Response` schemas. |
 | 4 | `frontend/src/lib/types/api.ts` | Add field to the corresponding TypeScript interface (`*Response`, `Create*Request`, `Update*Request`). |
@@ -63,7 +63,7 @@ Step-by-step guides for common types of changes in the Open Notebook codebase. E
 | Step | File(s) | What to Do |
 |------|---------|------------|
 | 1 | `prompts/<workflow_name>/*.jinja` | Create Jinja2 prompt templates. Use `Prompter` from ai-prompter. |
-| 2 | `open_notebook/graphs/<workflow_name>.py` | Define `StateDict` (TypedDict), node functions, build graph with `StateGraph`. Use `provision_langchain_model()` for model selection. Wrap LLM calls with `classify_error()`. |
+| 2 | `sunrise_note/graphs/<workflow_name>.py` | Define `StateDict` (TypedDict), node functions, build graph with `StateGraph`. Use `provision_langchain_model()` for model selection. Wrap LLM calls with `classify_error()`. |
 | 3 | `api/<resource>_service.py` | Invoke graph: `await graph.ainvoke(state, config)`. |
 | 4 | `api/routers/<resource>.py` | Expose endpoint to trigger the workflow. |
 | 5 | `commands/<workflow>_commands.py` | If the workflow should run async: create command with `CommandInput`/`CommandOutput`. Register in command service. |
@@ -72,7 +72,7 @@ Step-by-step guides for common types of changes in the Open Notebook codebase. E
 
 **Key patterns:**
 - Nodes are sync functions (LangGraph requirement) but can call async code via ThreadPoolExecutor
-- Use `classify_error()` to convert raw exceptions to typed `OpenNotebookError` subclasses
+- Use `classify_error()` to convert raw exceptions to typed `SunriseNoteError` subclasses
 - Use `provision_langchain_model()` for model selection — never hardcode a provider
 - State is a TypedDict, NOT a Pydantic model
 
@@ -181,11 +181,11 @@ Step-by-step guides for common types of changes in the Open Notebook codebase. E
 
 | Layer | Location | Schema/Types | Tests |
 |-------|----------|-------------|-------|
-| Domain models | `open_notebook/domain/` | Pydantic fields | `tests/` |
-| Database | `open_notebook/database/repository.py` | SurrealQL | `tests/` |
+| Domain models | `sunrise_note/domain/` | Pydantic fields | `tests/` |
+| Database | `sunrise_note/database/repository.py` | SurrealQL | `tests/` |
 | Migrations | `migrations/*.surql` | SurrealQL | Auto-run on startup |
-| AI/LLM | `open_notebook/ai/` | Esperanto types | `tests/` |
-| Graphs | `open_notebook/graphs/` | TypedDict state | `tests/` |
+| AI/LLM | `sunrise_note/ai/` | Esperanto types | `tests/` |
+| Graphs | `sunrise_note/graphs/` | TypedDict state | `tests/` |
 | Prompts | `prompts/**/*.jinja` | Jinja2 context | — |
 | Commands | `commands/` | CommandInput/Output | `tests/` |
 | API routers | `api/routers/` | `api/models.py` | `tests/` |

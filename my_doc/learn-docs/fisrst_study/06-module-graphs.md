@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Graphs 模块位于 `open_notebook/graphs/`，基于 **LangGraph** 构建工作流编排。它定义了内容处理、聊天、问答、转换等 AI 驱动流程的状态机和节点函数。
+Graphs 模块位于 `sunrise_note/graphs/`，基于 **LangGraph** 构建工作流编排。它定义了内容处理、聊天、问答、转换等 AI 驱动流程的状态机和节点函数。
 
 核心职责：
 
@@ -16,7 +16,7 @@ Graphs 模块位于 `open_notebook/graphs/`，基于 **LangGraph** 构建工作�
 ## 2. 目录结构
 
 ```
-open_notebook/graphs/
+sunrise_note/graphs/
 ├── ask.py                      # 多策略搜索 + 综合回答
 ├── chat.py                     # 笔记本聊天
 ├── source_chat.py              # 来源聚焦聊天
@@ -160,7 +160,7 @@ END
 所有图节点统一使用 `classify_error()`：
 
 ```python
-from open_notebook.utils.error_classifier import classify_error
+from sunrise_note.utils.error_classifier import classify_error
 
 try:
     result = await model.ainvoke(...)
@@ -171,7 +171,7 @@ except Exception as e:
 
 作用：
 
-- 将 LLM 提供商原始异常转换为友好的 `OpenNotebookError` 子类。
+- 将 LLM 提供商原始异常转换为友好的 `SunriseNoteError` 子类。
 - 用户看到的是可操作的错误信息，而非堆栈跟踪。
 
 ---
@@ -181,7 +181,7 @@ except Exception as e:
 图节点通过 `provision_langchain_model()` 获取模型：
 
 ```python
-from open_notebook.ai.provision import provision_langchain_model
+from sunrise_note.ai.provision import provision_langchain_model
 
 model = await provision_langchain_model(
     content=str(payload),

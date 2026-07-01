@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Frontend 是 Open Notebook 的用户界面层，基于 **Next.js 16 + React 19 + TypeScript** 构建，负责：
+Frontend 是 Sunrise Note 的用户界面层，基于 **Next.js 16 + React 19 + TypeScript** 构建，负责：
 
 - 渲染 notebooks、sources、notes、chat、search、podcasts、settings 等页面。
 - 通过 TanStack Query 管理服务端状态。

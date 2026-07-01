@@ -1,10 +1,10 @@
-# Open Notebook 1.10.0 学习指引
+# Sunrise Note 1.10.0 学习指引
 
-本目录包含对 **Open Notebook 1.10.0** 项目的系统性学习笔记，覆盖系统架构、数据流动以及各核心模块的详细内容。
+本目录包含对 **Sunrise Note 1.10.0** 项目的系统性学习笔记，覆盖系统架构、数据流动以及各核心模块的详细内容。
 
 ## 项目简介
 
-Open Notebook 是一个开源、隐私优先的 AI 研究助手，可作为 Google Notebook LM 的替代方案。它支持：
+Sunrise Note 是一个开源、隐私优先的 AI 研究助手，可作为 Google Notebook LM 的替代方案。它支持：
 
 - 多模态内容上传（PDF、视频、音频、网页、Office 文档等）
 - 多模型 AI 支持（OpenAI、Anthropic、Google、Ollama、Groq 等 18+ 提供商）
@@ -52,9 +52,9 @@ Open Notebook 是一个开源、隐私优先的 AI 研究助手，可作为 Goog
 | 前端入口 | `frontend/src/app/layout.tsx` | 根布局、Providers 挂载 |
 | 前端首页 | `frontend/src/app/page.tsx` | 重定向到 `/notebooks` |
 | API 入口 | `api/main.py` | FastAPI 应用、生命周期、路由注册 |
-| 核心包 | `open_notebook/__init__.py` | 后端核心模块 |
+| 核心包 | `sunrise_note/__init__.py` | 后端核心模块 |
 | 配置与依赖 | `pyproject.toml` | Python 依赖、构建配置 |
-| Docker 部署 | `docker-compose.yml` | SurrealDB + Open Notebook 服务编排 |
+| Docker 部署 | `docker-compose.yml` | SurrealDB + Sunrise Note 服务编排 |
 
 ---
 
@@ -68,4 +68,4 @@ Open Notebook 是一个开源、隐私优先的 AI 研究助手，可作为 Goog
 
 ---
 
-> 提示：本文档基于项目源码与 `CLAUDE.md` 系列架构说明整理而成，重点在于帮助快速建立对 Open Notebook 整体结构与各模块职责的系统理解。
+> 提示：本文档基于项目源码与 `CLAUDE.md` 系列架构说明整理而成，重点在于帮助快速建立对 Sunrise Note 整体结构与各模块职责的系统理解。

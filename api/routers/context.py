@@ -2,9 +2,9 @@ from fastapi import APIRouter, HTTPException
 from loguru import logger
 
 from api.models import ContextRequest, ContextResponse
-from open_notebook.domain.notebook import Note, Notebook, Source
-from open_notebook.exceptions import InvalidInputError
-from open_notebook.utils import token_count
+from sunrise_note.domain.notebook import Note, Notebook, Source
+from sunrise_note.exceptions import InvalidInputError
+from sunrise_note.utils import token_count
 
 router = APIRouter()
 

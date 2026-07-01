@@ -2,7 +2,7 @@
 
 ## 1. 总体架构
 
-Open Notebook 采用经典的三层架构：
+Sunrise Note 采用经典的三层架构：
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -24,7 +24,7 @@ Open Notebook 采用经典的三层架构：
 │ - Pydantic 请求/响应模型（models.py）                     │
 │ - LangGraph 工作流编排（graphs/）                         │
 │ - 异步任务队列（commands/）                               │
-│ - 多模型 AI 接入（open_notebook.ai/）                     │
+│ - 多模型 AI 接入（sunrise_note.ai/）                     │
 └────────────────────────┬────────────────────────────────┘
                          │ SurrealQL
 ┌────────────────────────▼────────────────────────────────┐
@@ -46,14 +46,14 @@ Open Notebook 采用经典的三层架构：
 |------|------|----------|
 | Frontend | `frontend/` | 用户界面、状态管理、与后端 API 通信 |
 | API | `api/` | FastAPI 应用、HTTP 接口、服务编排、认证中间件 |
-| Domain | `open_notebook/domain/` | 业务实体模型与持久化逻辑 |
-| Graphs | `open_notebook/graphs/` | LangGraph 状态机工作流 |
-| AI | `open_notebook/ai/` | 多提供商 AI 模型配置、发现、测试与实例化 |
-| Database | `open_notebook/database/` | SurrealDB 连接、仓库操作、迁移 |
+| Domain | `sunrise_note/domain/` | 业务实体模型与持久化逻辑 |
+| Graphs | `sunrise_note/graphs/` | LangGraph 状态机工作流 |
+| AI | `sunrise_note/ai/` | 多提供商 AI 模型配置、发现、测试与实例化 |
+| Database | `sunrise_note/database/` | SurrealDB 连接、仓库操作、迁移 |
 | Commands | `commands/` | 基于 surreal-commands 的异步任务处理器 |
-| Podcasts | `open_notebook/podcasts/` | 播客元数据模型与迁移 |
+| Podcasts | `sunrise_note/podcasts/` | 播客元数据模型与迁移 |
 | Prompts | `prompts/` | Jinja2 提示词模板 |
-| Utils | `open_notebook/utils/` | 分块、嵌入、加密、错误分类、Token 等通用工具 |
+| Utils | `sunrise_note/utils/` | 分块、嵌入、加密、错误分类、Token 等通用工具 |
 
 ---
 
@@ -68,11 +68,11 @@ services:
     ports: ["8000:8000"]
     volumes: ["./surreal_data:/mydata"]
 
-  open_notebook:
-    image: lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: sunrise-cn/sunrise-note:v1-latest
     ports: ["8502:8502", "5055:5055"]
     environment:
-      - OPEN_NOTEBOOK_ENCRYPTION_KEY=...
+      - SUNRISE_NOTE_ENCRYPTION_KEY=...
       - SURREAL_URL=ws://surrealdb:8000/rpc
       - SURREAL_USER=root
       - SURREAL_PASSWORD=root
@@ -155,7 +155,7 @@ services:
 
 ### 5.5 错误处理体系
 
-- 自定义异常层次结构：`OpenNotebookError` 基类。
+- 自定义异常层次结构：`SunriseNoteError` 基类。
 - 子类包括：`AuthenticationError`、`ConfigurationError`、`RateLimitError`、`ExternalServiceError`、`NetworkError` 等。
 - `utils/error_classifier.py` 将 LLM 提供商原始异常映射为友好异常。
 - FastAPI 全局异常处理器映射到对应 HTTP 状态码。
@@ -165,7 +165,7 @@ services:
 ## 6. 目录结构速览
 
 ```
-open-notebook-1.10.0/
+sunrise-note-1.10.0/
 ├── api/                       # FastAPI 后端
 │   ├── main.py                # 应用入口
 │   ├── routers/               # HTTP 路由
@@ -178,7 +178,7 @@ open-notebook-1.10.0/
 │   ├── src/lib/hooks/         # 数据钩子
 │   ├── src/lib/stores/        # 状态管理
 │   └── src/lib/locales/       # 翻译文件
-├── open_notebook/             # Python 核心包
+├── sunrise_note/             # Python 核心包
 │   ├── ai/                    # AI 模型管理
 │   ├── database/              # SurrealDB 与迁移
 │   ├── domain/                # 业务模型
@@ -208,6 +208,6 @@ open-notebook-1.10.0/
 ## 8. 安全与生产注意
 
 - 当前认证为简单密码中间件（`PasswordAuthMiddleware`），生产环境应替换为 OAuth/JWT。
-- `OPEN_NOTEBOOK_ENCRYPTION_KEY` 用于加密 Credential 中的 API 密钥。
+- `SUNRISE_NOTE_ENCRYPTION_KEY` 用于加密 Credential 中的 API 密钥。
 - 默认 CORS 允许所有来源，生产需通过 `CORS_ORIGINS` 限制。
 - 无内置请求限流，需通过反向代理实现。

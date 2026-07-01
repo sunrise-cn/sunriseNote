@@ -29,11 +29,11 @@ from api.models import (
     SourceUpdate,
 )
 from commands.source_commands import SourceProcessingInput
-from open_notebook.config import UPLOADS_FOLDER
-from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.domain.notebook import Asset, Notebook, Source
-from open_notebook.domain.transformation import Transformation
-from open_notebook.exceptions import InvalidInputError, NotFoundError
+from sunrise_note.config import UPLOADS_FOLDER
+from sunrise_note.database.repository import ensure_record_id, repo_query
+from sunrise_note.domain.notebook import Asset, Notebook, Source
+from sunrise_note.domain.transformation import Transformation
+from sunrise_note.exceptions import InvalidInputError, NotFoundError
 
 router = APIRouter()
 
@@ -405,7 +405,7 @@ async def create_source(
                 )
 
                 command_id = await CommandService.submit_command_job(
-                    "open_notebook",  # app name
+                    "sunrise_note",  # app name
                     "process_source",  # command name
                     command_input.model_dump(),
                 )
@@ -484,7 +484,7 @@ async def create_source(
                 # be called from an already-running event loop (FastAPI)
                 result = await asyncio.to_thread(
                     execute_command_sync,
-                    "open_notebook",  # app name
+                    "sunrise_note",  # app name
                     "process_source",  # command name
                     command_input.model_dump(),
                     timeout=300,  # 5 minute timeout for sync processing
@@ -896,7 +896,7 @@ async def retry_source_processing(source_id: str):
             )
 
             command_id = await CommandService.submit_command_job(
-                "open_notebook",  # app name
+                "sunrise_note",  # app name
                 "process_source",  # command name
                 command_input.model_dump(),
             )
@@ -1024,7 +1024,7 @@ async def create_source_insight(source_id: str, request: CreateSourceInsightRequ
 
         # Submit transformation as background job (fire-and-forget)
         command_id = submit_command(
-            "open_notebook",
+            "sunrise_note",
             "run_transformation",
             {
                 "source_id": source_id,

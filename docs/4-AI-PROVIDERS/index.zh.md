@@ -1,6 +1,6 @@
 # AI 提供商 - 比较与选择指南
 
-Open Notebook 支持 17+ AI 提供商。本指南帮助你**根据自己的需求选择合适的提供商**。
+Sunrise Note 支持 17+ AI 提供商。本指南帮助你**根据自己的需求选择合适的提供商**。
 
 > 💡 **只想设置提供商？** 跳转到 [配置指南](../5-CONFIGURATION/ai-providers.md) 获取详细设置说明。
 
@@ -208,7 +208,7 @@ Any use: Free (electricity only)
 2. **跟随设置指南**：[AI 提供商配置](../5-CONFIGURATION/ai-providers.md)
 3. **在 Settings → API Keys 添加你的凭证**
 4. **测试连接并发现模型**
-5. **开始使用 Open Notebook！**
+5. **开始使用 Sunrise Note！**
 
 ---
 

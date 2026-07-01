@@ -7,7 +7,7 @@
 
 ## 一、文件作用
 
-`dev-init.sh` 是一个 **Bash 开发环境启动脚本**，用于在**外部 SurrealDB 已经运行**的前提下，一键启动 Open Notebook 的其余服务：
+`dev-init.sh` 是一个 **Bash 开发环境启动脚本**，用于在**外部 SurrealDB 已经运行**的前提下，一键启动 Sunrise Note 的其余服务：
 
 1. 同步 Python 依赖（`uv sync`）
 2. 安装前端依赖（`npm install`）
@@ -25,7 +25,7 @@
 
 ```bash
 #!/bin/bash
-# Development environment startup for Open Notebook
+# Development environment startup for Sunrise Note
 # Assumes SurrealDB is already running externally (per .env config)
 ```
 

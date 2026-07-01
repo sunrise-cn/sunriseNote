@@ -2,7 +2,7 @@
 
 > 配置时间：2026-07-01
 > 当前分支：`explore/project-run`
-> 适用场景：Open Notebook 通过 Docker 运行，使用 SiliconFlow 提供的 OpenAI 兼容 API
+> 适用场景：Sunrise Note 通过 Docker 运行，使用 SiliconFlow 提供的 OpenAI 兼容 API
 
 ---
 
@@ -27,9 +27,9 @@
 3. 创建新的 API Key
 4. 复制并妥善保存（只显示一次）
 
-### 第二步：在 Open Notebook 中添加 Credential
+### 第二步：在 Sunrise Note 中添加 Credential
 
-1. 打开 Open Notebook Web UI：http://localhost:8502
+1. 打开 Sunrise Note Web UI：http://localhost:8502
 2. 进入 **Manage → Models**（或 **Settings → API Keys**）
 3. 点击 **Add Credential**
 4. 选择提供商：**OpenAI-Compatible**
@@ -128,8 +128,8 @@ curl https://api.siliconflow.cn/v1/embeddings \
 
 ### 方法三：创建笔记本测试
 
-1. 在 Open Notebook 中创建一个新笔记本
-2. 添加一个文本来源："Open Notebook 是一个开源的 AI 研究助手。"
+1. 在 Sunrise Note 中创建一个新笔记本
+2. 添加一个文本来源："Sunrise Note 是一个开源的 AI 研究助手。"
 3. 等待处理完成（状态变为 Ready）
 4. 进入 Chat，选择该来源，提问："这是什么工具？"
 5. 如果 DeepSeek-V3 回复，说明语言模型配置成功
@@ -174,13 +174,13 @@ curl https://api.siliconflow.cn/v1/models \
 **解决**：
 - 确认默认 Embedding 模型已设置为 `BAAI/bge-m3`
 - 重新处理已有来源（删除后重新添加，或等待新来源处理完成）
-- 检查 API 日志：`docker compose logs -f open_notebook`
+- 检查 API 日志：`docker compose logs -f sunrise_note`
 
 ---
 
 ## 可选：通过环境变量预配置（不推荐）
 
-虽然 Open Notebook 推荐通过 UI 配置，但也可以在 `.env` 中设置（legacy 方式，功能可能受限）：
+虽然 Sunrise Note 推荐通过 UI 配置，但也可以在 `.env` 中设置（legacy 方式，功能可能受限）：
 
 ```bash
 # .env
@@ -191,7 +191,7 @@ OPENAI_COMPATIBLE_API_KEY=你的API_KEY
 修改后重启容器：
 
 ```bash
-docker compose restart open_notebook
+docker compose restart sunrise_note
 ```
 
 > **注意**：环境变量方式不如 UI 配置灵活，且 Embedding 模型仍需在 UI 中单独设置。建议优先使用 UI 配置。
@@ -201,7 +201,7 @@ docker compose restart open_notebook
 ## 配置检查清单
 
 - [ ] 已注册 SiliconFlow 账号并获取 API Key
-- [ ] 在 Open Notebook 中添加了 OpenAI-Compatible credential
+- [ ] 在 Sunrise Note 中添加了 OpenAI-Compatible credential
 - [ ] Base URL 为 `https://api.siliconflow.cn/v1`
 - [ ] Test Connection 成功
 - [ ] 已添加语言模型 `deepseek-ai/DeepSeek-V3`
@@ -216,4 +216,4 @@ docker compose restart open_notebook
 
 - SiliconFlow 官网：https://siliconflow.cn
 - SiliconFlow 模型广场：https://siliconflow.cn/models
-- Open Notebook OpenAI 兼容提供商文档：[docs/5-CONFIGURATION/openai-compatible.md](../docs/5-CONFIGURATION/openai-compatible.md)
+- Sunrise Note OpenAI 兼容提供商文档：[docs/5-CONFIGURATION/openai-compatible.md](../docs/5-CONFIGURATION/openai-compatible.md)

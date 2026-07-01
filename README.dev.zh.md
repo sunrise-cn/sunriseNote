@@ -1,13 +1,13 @@
 # 开发者指南
 
-本指南面向 Open Notebook 的开发者。终端用户文档请参见 [README.md](README.md) 和 [docs/](docs/)。
+本指南面向 Sunrise Note 的开发者。终端用户文档请参见 [README.md](README.md) 和 [docs/](docs/)。
 
 ## 开发快速开始
 
 ```bash
 # 1. 克隆并设置
-git clone https://github.com/lfnovo/open-notebook.git
-cd open-notebook
+git clone https://github.com/sunrise-cn/sunriseNote.git
+cd sunrise-note
 
 # 2. 复制环境文件
 cp .env.example .env
@@ -135,13 +135,13 @@ make docker-build-local
 ```
 
 这会创建两个标签：
-- `lfnovo/open_notebook:<version>`（来自 pyproject.toml）
-- `lfnovo/open_notebook:local`
+- `sunrise-cn/sunrise-note:<version>`（来自 pyproject.toml）
+- `sunrise-cn/sunrise-note:local`
 
 ### 本地运行
 
 ```bash
-docker run -p 5055:5055 -p 3000:3000 lfnovo/open_notebook:local
+docker run -p 5055:5055 -p 3000:3000 sunrise-cn/sunrise-note:local
 ```
 
 ### 何时使用
@@ -245,7 +245,7 @@ cd frontend && npm install package-name
 
 ### 添加新语言（i18n）
 
-Open Notebook 支持国际化。添加新语言步骤：
+Sunrise Note 支持国际化。添加新语言步骤：
 
 1. **创建 locale 文件**：复制现有 locale 作为模板
    ```bash
@@ -354,10 +354,10 @@ make docker-build-local
 ## 项目结构
 
 ```
-open-notebook/
+sunrise-note/
 ├── api/                    # FastAPI 后端
 ├── frontend/               # Next.js React 前端
-├── open_notebook/          # Python 核心库
+├── sunrise_note/          # Python 核心库
 │   ├── domain/            # 领域模型
 │   ├── graphs/            # LangGraph 工作流
 │   ├── ai/                # AI 提供商集成
@@ -371,7 +371,7 @@ open-notebook/
 详细架构请查看各组件专属的 CLAUDE.md 文件：
 - [frontend/CLAUDE.md](frontend/CLAUDE.md)
 - [api/CLAUDE.md](api/CLAUDE.md)
-- [open_notebook/CLAUDE.md](open_notebook/CLAUDE.md)
+- [sunrise_note/CLAUDE.md](sunrise_note/CLAUDE.md)
 
 ---
 
@@ -384,7 +384,7 @@ open-notebook/
 SURREAL_URL=ws://localhost:8000
 SURREAL_USER=root
 SURREAL_PASS=root
-SURREAL_DB=open_notebook
+SURREAL_DB=sunrise_note
 SURREAL_NS=production
 
 # AI 提供商（至少需要一个）
@@ -437,9 +437,9 @@ make clean-cache
 
 ## 资源
 
-- **文档：** https://open-notebook.ai
+- **文档：** https://sunrise-note.ai
 - **Discord：** https://discord.gg/37XJPXfz2w
-- **Issues：** https://github.com/lfnovo/open-notebook/issues
+- **Issues：** https://github.com/sunrise-cn/sunriseNote/issues
 - **贡献指南：** [CONTRIBUTING.md](CONTRIBUTING.md)
 - **维护者指南：** [MAINTAINER_GUIDE.md](MAINTAINER_GUIDE.md)
 

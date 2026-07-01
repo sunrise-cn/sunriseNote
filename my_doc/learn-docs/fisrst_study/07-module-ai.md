@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-AI 模块位于 `open_notebook/ai/`，负责 Open Notebook 的**多模型 AI 生命周期管理**：
+AI 模块位于 `sunrise_note/ai/`，负责 Sunrise Note 的**多模型 AI 生命周期管理**：
 
 - 定义 `Model` 和 `DefaultModels` 数据模型。
 - 提供 `ModelManager` 工厂，根据配置实例化 LLM、Embedding、STT、TTS 模型。
@@ -17,7 +17,7 @@ AI 模块位于 `open_notebook/ai/`，负责 Open Notebook 的**多模型 AI 生
 ## 2. 目录结构
 
 ```
-open_notebook/ai/
+sunrise_note/ai/
 ├── __init__.py
 ├── assets/                     # 静态资源
 ├── models.py                   # Model / DefaultModels / ModelManager
@@ -53,7 +53,7 @@ AI 模型记录：
 
 #### `DefaultModels`（RecordModel）
 
-默认模型配置单例，记录 ID 为 `open_notebook:default_models`：
+默认模型配置单例，记录 ID 为 `sunrise_note:default_models`：
 
 | 字段 | 说明 |
 |------|------|
@@ -203,7 +203,7 @@ DefaultModels（单例）
 ## 8. 使用示例
 
 ```python
-from open_notebook.ai.models import model_manager
+from sunrise_note.ai.models import model_manager
 
 # 获取默认聊天模型
 chat_model = await model_manager.get_default_model("chat")
@@ -212,7 +212,7 @@ chat_model = await model_manager.get_default_model("chat")
 embedding_model = await model_manager.get_model("model:openai_embedding")
 
 # 为 LangGraph 智能选择模型
-from open_notebook.ai.provision import provision_langchain_model
+from sunrise_note.ai.provision import provision_langchain_model
 model = await provision_langchain_model(
     content=long_text,
     model_id=None,

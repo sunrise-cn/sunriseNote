@@ -29,7 +29,7 @@ docs/
 
 | 文件 | 作用 | 中文版本 |
 |---|---|---|
-| `index.md` | 入口页面：介绍 Open Notebook、选择路径（OpenAI/云端/本地）、前置要求 | `index.zh.md` |
+| `index.md` | 入口页面：介绍 Sunrise Note、选择路径（OpenAI/云端/本地）、前置要求 | `index.zh.md` |
 | `quick-start-cloud.md` | 使用云端 AI 提供商（Anthropic、Google、OpenRouter 等）的 5 分钟快速开始 | - |
 | `quick-start-external-ollama.md` | 使用已安装的外部 Ollama 实例的快速开始 | - |
 | `quick-start-local.md` | 使用 Ollama 完全本地运行的 5 分钟快速开始 | `quick-start-local.zh.md` |

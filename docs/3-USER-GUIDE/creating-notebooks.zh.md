@@ -1,6 +1,6 @@
 # 创建你的第一个笔记本
 
-笔记本是 Open Notebook 的核心组织单元。本指南介绍如何创建和设置笔记本。
+笔记本是 Sunrise Note 的核心组织单元。本指南介绍如何创建和设置笔记本。
 
 ## 什么是笔记本？
 
@@ -14,7 +14,7 @@
 
 ### 步骤 1：打开笔记本列表
 
-1. 打开 Open Notebook（默认 http://localhost:8502 或 http://localhost:3000）
+1. 打开 Sunrise Note（默认 http://localhost:8502 或 http://localhost:3000）
 2. 在顶部导航点击 **Notebooks**
 3. 你会看到已有笔记本列表（首次使用为空）
 

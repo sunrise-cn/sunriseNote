@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Podcasts 模块位于 `open_notebook/podcasts/`，负责播客生成的**元数据模型与数据迁移**。它不直接执行音频合成（由 `commands/podcast_commands.py` 调用 `podcast-creator` 完成），但定义了：
+Podcasts 模块位于 `sunrise_note/podcasts/`，负责播客生成的**元数据模型与数据迁移**。它不直接执行音频合成（由 `commands/podcast_commands.py` 调用 `podcast-creator` 完成），但定义了：
 
 - 说话人配置（SpeakerProfile）。
 - 剧集配置（EpisodeProfile）。
@@ -14,7 +14,7 @@ Podcasts 模块位于 `open_notebook/podcasts/`，负责播客生成的**元数�
 ## 2. 目录结构
 
 ```
-open_notebook/podcasts/
+sunrise_note/podcasts/
 ├── __init__.py
 ├── models.py                   # SpeakerProfile, EpisodeProfile, PodcastEpisode
 ├── migration.py                # 旧配置迁移到 Model Registry

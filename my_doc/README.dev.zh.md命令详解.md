@@ -11,7 +11,7 @@
 
 `make` 是一个**构建自动化工具**，最早用于编译 C/C++ 项目，现在广泛用于将开发中常用的命令封装成可复用的"目标"（target）。
 
-在 Open Notebook 项目中，`make` 并不编译代码，而是作为**任务运行器**使用：把一长串启动、构建、检查、发布命令写成简短的目标名，开发者只需输入 `make <目标名>` 即可执行。
+在 Sunrise Note 项目中，`make` 并不编译代码，而是作为**任务运行器**使用：把一长串启动、构建、检查、发布命令写成简短的目标名，开发者只需输入 `make <目标名>` 即可执行。
 
 例如：
 
@@ -64,7 +64,7 @@ make ruff        # 等价于 ruff check . --fix
 - **作用**：基于模板 `.env.example` 生成本地开发用的 `.env` 文件。
 - **给谁用**：`make api`、`make worker`、`make start-all` 等直接通过 `uv run` 在宿主机运行 Python 进程时会读取此文件。
 - **关键字段**：
-  - `OPEN_NOTEBOOK_ENCRYPTION_KEY`：必须修改，用于加密数据库存储的 AI 凭证。
+  - `SUNRISE_NOTE_ENCRYPTION_KEY`：必须修改，用于加密数据库存储的 AI 凭证。
   - `SURREAL_URL`：本地开发时通常是 `ws://localhost:8000`。
   - 各类 `*_API_KEY`：可选，也可后续在 UI 中配置。
 
@@ -162,7 +162,7 @@ make ruff        # 等价于 ruff check . --fix
 - **作用**：检查 SurrealDB、API、Worker、Frontend 是否在运行。
 - **输出示例**：
   ```text
-  📊 Open Notebook Service Status:
+  📊 Sunrise Note Service Status:
   Database (SurrealDB):
     ✅ Running
   API Backend:
@@ -198,17 +198,17 @@ make ruff        # 等价于 ruff check . --fix
 
 ### `make docker-build-local`
 
-- **实际执行**：`docker build -t lfnovo/open_notebook:<version> -t lfnovo/open_notebook:local .`
+- **实际执行**：`docker build -t sunrise-cn/sunrise-note:<version> -t sunrise-cn/sunrise-note:local .`
 - **作用**：仅为当前平台构建生产镜像，不推送仓库。
 - **产出标签**：
-  - `lfnovo/open_notebook:<version>`（`version` 来自 `pyproject.toml`）
-  - `lfnovo/open_notebook:local`
+  - `sunrise-cn/sunrise-note:<version>`（`version` 来自 `pyproject.toml`）
+  - `sunrise-cn/sunrise-note:local`
 - **适用场景**：
   - 修改 Dockerfile 后本地验证；
   - 调试仅生产环境出现的问题。
 - **本地运行**：
   ```bash
-  docker run -p 5055:5055 -p 3000:3000 lfnovo/open_notebook:local
+  docker run -p 5055:5055 -p 3000:3000 sunrise-cn/sunrise-note:local
   ```
 
 ### `make docker-push`
@@ -218,10 +218,10 @@ make ruff        # 等价于 ruff check . --fix
   - 分别为 `linux/amd64` 和 `linux/arm64` 构建标准镜像和单容器镜像；
   - 推送到 Docker Hub 和 GitHub Container Registry（GHCR）。
 - **推送标签**：
-  - `lfnovo/open_notebook:<version>`
-  - `ghcr.io/lfnovo/open-notebook:<version>`
-  - `lfnovo/open_notebook:<version>-single`
-  - `ghcr.io/lfnovo/open-notebook:<version>-single`
+  - `sunrise-cn/sunrise-note:<version>`
+  - `ghcr.io/sunrise-cn/sunrise-note:<version>`
+  - `sunrise-cn/sunrise-note:<version>-single`
+  - `ghcr.io/sunrise-cn/sunrise-note:<version>-single`
 - **是否更新 latest**：**否**。仅推送版本标签，便于先在 staging/production 测试。
 
 ### `make docker-push-latest`

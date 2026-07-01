@@ -1,6 +1,6 @@
-# Open Notebook - 从这里开始
+# Sunrise Note - 从这里开始
 
-**Open Notebook** 是一款注重隐私的 AI 研究助手。你可以上传文档、与 AI 聊天、生成笔记、制作播客——同时完全掌控自己的数据。
+**Sunrise Note** 是一款注重隐私的 AI 研究助手。你可以上传文档、与 AI 聊天、生成笔记、制作播客——同时完全掌控自己的数据。
 
 ## 选择你的路径
 
@@ -36,9 +36,9 @@
 - 🔍 **搜索**：跨所有内容的全文和语义搜索
 - ⚙️ **转换**：提取洞察、分析主题、创建摘要
 
-## 为什么选择 Open Notebook？
+## 为什么选择 Sunrise Note？
 
-| 功能 | Open Notebook | Notebook LM |
+| 功能 | Sunrise Note | Notebook LM |
 |---------|---|---|
 | **隐私** | 自托管，你掌控 | 云端，Google 服务器 |
 | **AI 选择** | 17+ 提供商 | 仅限 Google 模型 |

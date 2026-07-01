@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Domain 模块位于 `open_notebook/domain/`，是 Open Notebook 的**核心业务模型层**。它定义了笔记本、来源、笔记、凭证等业务实体，并封装了：
+Domain 模块位于 `sunrise_note/domain/`，是 Sunrise Note 的**核心业务模型层**。它定义了笔记本、来源、笔记、凭证等业务实体，并封装了：
 
 - 数据模型的字段与校验规则。
 - 与 SurrealDB 的异步持久化逻辑。
@@ -15,7 +15,7 @@ Domain 模块位于 `open_notebook/domain/`，是 Open Notebook 的**核心业�
 ## 2. 目录结构
 
 ```
-open_notebook/domain/
+sunrise_note/domain/
 ├── __init__.py
 ├── base.py                     # ObjectModel / RecordModel 基类
 ├── notebook.py                 # Notebook, Source, Note, ChatSession 等
@@ -159,7 +159,7 @@ AI 提供商凭证：
 - `get_linked_models()`：获取关联的模型。
 - `_prepare_save_data()`：加密 `api_key` 后存储。
 
-### 4.8 `Model`（`open_notebook/ai/models.py`）
+### 4.8 `Model`（`sunrise_note/ai/models.py`）
 
 AI 模型记录：
 
@@ -168,7 +168,7 @@ AI 模型记录：
 - `get_models_by_type(model_type)`。
 - `get_credential_obj()`。
 
-### 4.9 `DefaultModels`（`open_notebook/ai/models.py`）
+### 4.9 `DefaultModels`（`sunrise_note/ai/models.py`）
 
 默认模型配置单例：
 

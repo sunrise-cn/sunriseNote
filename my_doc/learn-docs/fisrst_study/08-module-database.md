@@ -2,7 +2,7 @@
 
 ## 1. 模块定位
 
-Database 模块位于 `open_notebook/database/`，是 Open Notebook 的 **SurrealDB 数据访问层**。它提供：
+Database 模块位于 `sunrise_note/database/`，是 Sunrise Note 的 **SurrealDB 数据访问层**。它提供：
 
 - 异步数据库连接管理。
 - 通用 CRUD 与图关系操作。
@@ -14,7 +14,7 @@ Database 模块位于 `open_notebook/database/`，是 Open Notebook 的 **Surrea
 ## 2. 目录结构
 
 ```
-open_notebook/database/
+sunrise_note/database/
 ├── repository.py               # CRUD、连接、工具函数
 ├── async_migrate.py            # 异步迁移管理
 ├── migrate.py                  # 同步迁移包装（兼容旧代码）
@@ -200,7 +200,7 @@ async with db_connection() as db:
 ## 9. 使用示例
 
 ```python
-from open_notebook.database.repository import repo_create, repo_query, repo_update
+from sunrise_note.database.repository import repo_create, repo_query, repo_update
 
 # 创建记录
 record = await repo_create("notebook", {"name": "Research"})

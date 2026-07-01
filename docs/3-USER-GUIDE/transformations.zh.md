@@ -33,7 +33,7 @@
 
 ## 内置转换
 
-Open Notebook 包含即用模板：
+Sunrise Note 包含即用模板：
 
 ### Summary（摘要）
 

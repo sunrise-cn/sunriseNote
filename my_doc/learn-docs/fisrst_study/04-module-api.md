@@ -90,7 +90,7 @@ FastAPI 应用入口，关键职责：
 
 1. **加载环境变量**：`dotenv.load_dotenv()`。
 2. **生命周期事件**：
-   - 检查 `OPEN_NOTEBOOK_ENCRYPTION_KEY`。
+   - 检查 `SUNRISE_NOTE_ENCRYPTION_KEY`。
    - 运行数据库迁移 `AsyncMigrationManager.run_migration_up()`。
    - 迁移播客配置 `migrate_podcast_profiles()`。
 3. **中间件**：
@@ -102,9 +102,9 @@ FastAPI 应用入口，关键职责：
 ### 4.2 `auth.py`
 
 - `PasswordAuthMiddleware`：基于 `Authorization: Bearer {password}` 的简单密码验证。
-- 默认密码：`open-notebook-change-me`。
-- 生产环境应通过 `OPEN_NOTEBOOK_PASSWORD` 设置强密码。
-- 支持 Docker secrets：`OPEN_NOTEBOOK_PASSWORD_FILE`。
+- 默认密码：`sunrise-note-change-me`。
+- 生产环境应通过 `SUNRISE_NOTE_PASSWORD` 设置强密码。
+- 支持 Docker secrets：`SUNRISE_NOTE_PASSWORD_FILE`。
 
 ### 4.3 `models.py`
 
@@ -177,7 +177,7 @@ FastAPI 应用入口，关键职责：
 | `ConfigurationError` | 422 | 模型名错误或配置缺失 |
 | `NetworkError` | 502 | 无法连接 AI 提供商 |
 | `ExternalServiceError` | 502 | 提供商返回错误 |
-| `OpenNotebookError` | 500 | 其他应用错误 |
+| `SunriseNoteError` | 500 | 其他应用错误 |
 
 所有错误响应都包含 CORS 头，避免跨域时前端无法读取错误信息。
 
@@ -192,7 +192,7 @@ Frontend 登录
 POST /api/auth/password
     │
     ▼
-PasswordAuthMiddleware 验证 OPEN_NOTEBOOK_PASSWORD
+PasswordAuthMiddleware 验证 SUNRISE_NOTE_PASSWORD
     │
     ▼
 返回成功响应
@@ -217,7 +217,7 @@ load_dotenv()
     ▼
  lifespan startup
     │
-    ├─ 检查 OPEN_NOTEBOOK_ENCRYPTION_KEY
+    ├─ 检查 SUNRISE_NOTE_ENCRYPTION_KEY
     ├─ 运行数据库迁移
     └─ 迁移播客配置
     │

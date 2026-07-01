@@ -9,13 +9,13 @@ from langchain_core.runnables import RunnableConfig
 from loguru import logger
 from pydantic import BaseModel, Field
 
-from open_notebook.database.repository import ensure_record_id, repo_query
-from open_notebook.domain.notebook import ChatSession, Source
-from open_notebook.exceptions import (
+from sunrise_note.database.repository import ensure_record_id, repo_query
+from sunrise_note.domain.notebook import ChatSession, Source
+from sunrise_note.exceptions import (
     NotFoundError,
 )
-from open_notebook.graphs.source_chat import source_chat_graph as source_chat_graph
-from open_notebook.utils.graph_utils import get_session_message_count
+from sunrise_note.graphs.source_chat import source_chat_graph as source_chat_graph
+from sunrise_note.utils.graph_utils import get_session_message_count
 
 router = APIRouter()
 
@@ -472,7 +472,7 @@ async def stream_source_chat_response(
         yield f"data: {json.dumps(completion_event)}\n\n"
 
     except Exception as e:
-        from open_notebook.utils.error_classifier import classify_error
+        from sunrise_note.utils.error_classifier import classify_error
 
         _, user_message = classify_error(e)
         logger.error(f"Error in source chat streaming: {str(e)}")

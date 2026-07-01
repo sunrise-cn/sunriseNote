@@ -8,17 +8,17 @@
 <!-- 项目 LOGO -->
 <br />
 <div align="center">
-  <a href="https://github.com/lfnovo/open-notebook">
+  <a href="https://github.com/sunrise-cn/sunriseNote">
     <img src="docs/assets/hero.svg" alt="Logo">
   </a>
 
-  <h3 align="center">Open Notebook</h3>
+  <h3 align="center">Sunrise Note</h3>
 
   <p align="center">
     一个开源、注重隐私的 Google Notebook LM 替代品！
     <br /><strong>加入我们的 <a href="https://discord.gg/37XJPXfz2w">Discord 服务器</a>，获取帮助、分享工作流想法、建议新功能！</strong>
     <br />
-    <a href="https://www.open-notebook.ai"><strong>访问官网 »</strong></a>
+    <a href="https://www.sunrise-note.ai"><strong>访问官网 »</strong></a>
     <br />
     <br />
     <a href="docs/0-START-HERE/index.zh.md">📚 开始使用</a>
@@ -32,19 +32,19 @@
 </div>
 
 <p align="center">
-<a href="https://trendshift.io/repositories/14536" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14536" alt="lfnovo%2Fopen-notebook | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
+<a href="https://trendshift.io/repositories/14536" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14536" alt="sunrise-cn%2Fsunrise-note | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
 </p>
 
 <div align="center">
   <!-- 保留这些链接，翻译版本会自动随 README 更新 -->
-  <a href="https://zdoc.app/de/lfnovo/open-notebook">Deutsch</a> | 
-  <a href="https://zdoc.app/es/lfnovo/open-notebook">Español</a> | 
-  <a href="https://zdoc.app/fr/lfnovo/open-notebook">français</a> | 
-  <a href="https://zdoc.app/ja/lfnovo/open-notebook">日本語</a> | 
-  <a href="https://zdoc.app/ko/lfnovo/open-notebook">한국어</a> | 
-  <a href="https://zdoc.app/pt/lfnovo/open-notebook">Português</a> | 
-  <a href="https://zdoc.app/ru/lfnovo/open-notebook">Русский</a> | 
-  <a href="https://zdoc.app/zh/lfnovo/open-notebook">中文</a>
+  <a href="https://zdoc.app/de/sunrise-cn/sunriseNote">Deutsch</a> | 
+  <a href="https://zdoc.app/es/sunrise-cn/sunriseNote">Español</a> | 
+  <a href="https://zdoc.app/fr/sunrise-cn/sunriseNote">français</a> | 
+  <a href="https://zdoc.app/ja/sunrise-cn/sunriseNote">日本語</a> | 
+  <a href="https://zdoc.app/ko/sunrise-cn/sunriseNote">한국어</a> | 
+  <a href="https://zdoc.app/pt/sunrise-cn/sunriseNote">Português</a> | 
+  <a href="https://zdoc.app/ru/sunrise-cn/sunriseNote">Русский</a> | 
+  <a href="https://zdoc.app/zh/sunrise-cn/sunriseNote">中文</a>
 </div>
 
 ## 一个私密、多模型、100% 本地、功能齐全的 Notebook LM 替代品
@@ -53,7 +53,7 @@
 
 在人工智能主导的世界中，拥有思考 🧠 和获取新知识 💡 的能力，不应成为少数人的特权，也不应被单一提供商所限制。
 
-**Open Notebook 让你能够：**
+**Sunrise Note 让你能够：**
 - 🔒 **掌控你的数据** - 让你的研究保持私密和安全
 - 🤖 **选择你的 AI 模型** - 支持 18+ 家提供商，包括 OpenAI、Anthropic、Ollama、LM Studio 等
 - 📚 **组织多模态内容** - PDF、视频、音频、网页等
@@ -62,13 +62,13 @@
 - 💬 **上下文聊天** - 由你的研究材料驱动的 AI 对话
 - 🌐 **多语言 UI** - 支持英语、葡萄牙语、简体中文、繁体中文、日语、俄语和孟加拉语
 
-了解更多项目信息请访问 [https://www.open-notebook.ai](https://www.open-notebook.ai)
+了解更多项目信息请访问 [https://www.sunrise-note.ai](https://www.sunrise-note.ai)
 
 ---
 
-## 🆚 Open Notebook vs Google Notebook LM
+## 🆚 Sunrise Note vs Google Notebook LM
 
-| 功能 | Open Notebook | Google Notebook LM | 优势 |
+| 功能 | Sunrise Note | Google Notebook LM | 优势 |
 |---------|---------------|--------------------|-----------|
 | **隐私与控制** | 自托管，数据归你 | 仅限 Google 云端 | 完全数据主权 |
 | **AI 提供商选择** | 18+ 提供商（OpenAI、Anthropic、Ollama、LM Studio 等） | 仅限 Google 模型 | 灵活且可优化成本 |
@@ -80,7 +80,7 @@
 | **定制化** | 开源，完全可定制 | 封闭系统 | 无限可扩展性 |
 | **成本** | 仅支付 AI 使用费 | 免费层 + 月订阅 | 透明且可控 |
 
-**为什么选择 Open Notebook？**
+**为什么选择 Sunrise Note？**
 - 🔒 **隐私优先**：你的敏感研究完全私密
 - 💰 **成本控制**：选择更便宜的 AI 提供商，或使用 Ollama 本地运行
 - 🎙️ **更优秀的播客**：完整脚本控制和多说话人灵活性，胜过有限的 2 说话人深度探讨格式
@@ -101,7 +101,7 @@
 
 **选项 A：** 直接下载
 ```bash
-curl -o docker-compose.yml https://raw.githubusercontent.com/lfnovo/open-notebook/main/docker-compose.yml
+curl -o docker-compose.yml https://raw.githubusercontent.com/sunrise-cn/sunriseNote/main/docker-compose.yml
 ```
 
 **选项 B：** 手动创建文件
@@ -119,18 +119,18 @@ services:
       - ./surreal_data:/mydata
     restart: always
 
-  open_notebook:
-    image: lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: sunrise-cn/sunrise-note:v1-latest
     ports:
       - "8502:8502"
       - "5055:5055"
     environment:
-      - OPEN_NOTEBOOK_ENCRYPTION_KEY=change-me-to-a-secret-string
+      - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
       - SURREAL_URL=ws://surrealdb:8000/rpc
       - SURREAL_USER=root
       - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=open_notebook
-      - SURREAL_DATABASE=open_notebook
+      - SURREAL_NAMESPACE=sunrise_note
+      - SURREAL_DATABASE=sunrise_note
     volumes:
       - ./notebook_data:/app/data
     depends_on:
@@ -141,7 +141,7 @@ services:
 ### 第二步：设置加密密钥
 编辑 `docker-compose.yml`，修改这一行：
 ```yaml
-- OPEN_NOTEBOOK_ENCRYPTION_KEY=change-me-to-a-secret-string
+- SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 ```
 改为任意密钥（例如 `my-super-secret-key-123`）
 
@@ -179,16 +179,16 @@ docker compose up -d
 
 ### 📖 需要帮助？
 
-- **🤖 AI 安装助手**：[专门帮你安装的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-open-notebook-installation-assistant)
+- **🤖 AI 安装助手**：[专门帮你安装的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-sunrise-note-installation-assistant)
 - **🆘 故障排除**：[5 分钟故障排除指南](docs/6-TROUBLESHOOTING/quick-fixes.zh.md)
 - **💬 社区支持**：[Discord 服务器](https://discord.gg/37XJPXfz2w)
-- **🐛 报告问题**：[GitHub Issues](https://github.com/lfnovo/open-notebook/issues)
+- **🐛 报告问题**：[GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues)
 
 ---
 
 ## Star 历史
 
-[![Star History Chart](https://api.star-history.com/svg?repos=lfnovo/open-notebook&type=date&legend=top-left)](https://www.star-history.com/#lfnovo/open-notebook&type=date&legend=top-left)
+[![Star History Chart](https://api.star-history.com/svg?repos=sunrise-cn/sunriseNote&type=date&legend=top-left)](https://www.star-history.com/#sunrise-cn/sunriseNote&type=date&legend=top-left)
 
 ## 提供商支持矩阵
 
@@ -244,7 +244,7 @@ docker compose up -d
 ## 📚 文档
 
 ### 入门
-- **[📖 介绍](docs/0-START-HERE/index.zh.md)** - 了解 Open Notebook 提供什么
+- **[📖 介绍](docs/0-START-HERE/index.zh.md)** - 了解 Sunrise Note 提供什么
 - **[⚡ 快速开始](docs/0-START-HERE/quick-start-local.zh.md)** - 5 分钟内上手
 - **[🔧 安装](docs/1-INSTALLATION/index.zh.md)** - 完整安装指南
 - **[🎯 你的第一个笔记本](docs/3-USER-GUIDE/creating-notebooks.zh.md)** - 分步教程
@@ -285,13 +285,13 @@ docker compose up -d
 - **增强引用**：改进了来源引用的布局和控制
 - **多聊天会话**：在笔记本内管理不同对话
 
-查看 [open issues](https://github.com/lfnovo/open-notebook/issues) 获取完整的功能建议和已知问题列表。
+查看 [open issues](https://github.com/sunrise-cn/sunriseNote/issues) 获取完整的功能建议和已知问题列表。
 
 <p align="right">(<a href="#readme-top">返回顶部</a>)</p>
 
 ## 📖 需要帮助？
-- **🤖 AI 安装助手**：我们有一个[专门帮你安装 Open Notebook 的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-open-notebook-installation-assistant) - 它会一步步指导你！
-- **刚接触 Open Notebook？** 从我们的[入门指南](docs/0-START-HERE/index.zh.md)开始
+- **🤖 AI 安装助手**：我们有一个[专门帮你安装 Sunrise Note 的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-sunrise-note-installation-assistant) - 它会一步步指导你！
+- **刚接触 Sunrise Note？** 从我们的[入门指南](docs/0-START-HERE/index.zh.md)开始
 - **需要安装帮助？** 查看我们的[安装指南](docs/1-INSTALLATION/index.zh.md)
 - **想看实际效果？** 尝试我们的[快速开始教程](docs/0-START-HERE/quick-start-local.zh.md)
 
@@ -299,13 +299,13 @@ docker compose up -d
 
 ### 加入社区
 - 💬 **[Discord 服务器](https://discord.gg/37XJPXfz2w)** - 获取帮助、分享想法、与其他用户交流
-- 🐛 **[GitHub Issues](https://github.com/lfnovo/open-notebook/issues)** - 报告 bug 和请求功能
-- ⭐ **给本仓库点 Star** - 表达支持，帮助更多人发现 Open Notebook
+- 🐛 **[GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues)** - 报告 bug 和请求功能
+- ⭐ **给本仓库点 Star** - 表达支持，帮助更多人发现 Sunrise Note
 
 ### 贡献
 我们欢迎贡献！尤其需要以下方面的帮助：
 - **前端开发**：改进我们现代的 Next.js/React UI
-- **测试与 Bug 修复**：让 Open Notebook 更健壮
+- **测试与 Bug 修复**：让 Sunrise Note 更健壮
 - **功能开发**：一起构建最酷的研究工具
 - **文档**：改进指南和教程
 
@@ -318,27 +318,27 @@ docker compose up -d
 
 ## 📄 许可证
 
-Open Notebook 使用 MIT 许可证。详情请见 [LICENSE](LICENSE) 文件。
+Sunrise Note 使用 MIT 许可证。详情请见 [LICENSE](LICENSE) 文件。
 
 **社区支持**：
 - 💬 [Discord 服务器](https://discord.gg/37XJPXfz2w) - 获取帮助、分享想法、与其他用户交流
-- 🐛 [GitHub Issues](https://github.com/lfnovo/open-notebook/issues) - 报告 bug 和请求功能
-- 🌐 [官网](https://www.open-notebook.ai) - 了解更多项目信息
+- 🐛 [GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues) - 报告 bug 和请求功能
+- 🌐 [官网](https://www.sunrise-note.ai) - 了解更多项目信息
 
 <p align="right">(<a href="#readme-top">返回顶部</a>)</p>
 
 <!-- MARKDOWN LINKS & IMAGES -->
 <!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-[contributors-shield]: https://img.shields.io/github/contributors/lfnovo/open-notebook.svg?style=for-the-badge
-[contributors-url]: https://github.com/lfnovo/open-notebook/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/lfnovo/open-notebook.svg?style=for-the-badge
-[forks-url]: https://github.com/lfnovo/open-notebook/network/members
-[stars-shield]: https://img.shields.io/github/stars/lfnovo/open-notebook.svg?style=for-the-badge
-[stars-url]: https://github.com/lfnovo/open-notebook/stargazers
-[issues-shield]: https://img.shields.io/github/issues/lfnovo/open-notebook.svg?style=for-the-badge
-[issues-url]: https://github.com/lfnovo/open-notebook/issues
-[license-shield]: https://img.shields.io/github/license/lfnovo/open-notebook.svg?style=for-the-badge
-[license-url]: https://github.com/lfnovo/open-notebook/blob/master/LICENSE.txt
+[contributors-shield]: https://img.shields.io/github/contributors/sunrise-cn/sunriseNote.svg?style=for-the-badge
+[contributors-url]: https://github.com/sunrise-cn/sunriseNote/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/sunrise-cn/sunriseNote.svg?style=for-the-badge
+[forks-url]: https://github.com/sunrise-cn/sunriseNote/network/members
+[stars-shield]: https://img.shields.io/github/stars/sunrise-cn/sunriseNote.svg?style=for-the-badge
+[stars-url]: https://github.com/sunrise-cn/sunriseNote/stargazers
+[issues-shield]: https://img.shields.io/github/issues/sunrise-cn/sunriseNote.svg?style=for-the-badge
+[issues-url]: https://github.com/sunrise-cn/sunriseNote/issues
+[license-shield]: https://img.shields.io/github/license/sunrise-cn/sunriseNote.svg?style=for-the-badge
+[license-url]: https://github.com/sunrise-cn/sunriseNote/blob/master/LICENSE.txt
 [linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
 [linkedin-url]: https://linkedin.com/in/lfnovo
 [product-screenshot]: images/screenshot.png

@@ -1,4 +1,4 @@
-# Open Notebook Docker 启动步骤
+# Sunrise Note Docker 启动步骤
 
 > 记录时间：2026-07-01
 > 当前分支：`explore/project-run`
@@ -11,7 +11,7 @@
 - **Docker 版本**：24.0.7
 - **Docker Compose 版本**：v2.23.3-desktop.2
 - **操作系统**：macOS（Docker Desktop）
-- **项目目录**：`/Users/joshua/Documents/项目/open-notebook-1.10.0`
+- **项目目录**：`/Users/joshua/Documents/项目/sunrise-note-1.10.0`
 
 ---
 
@@ -39,10 +39,10 @@ cp .env.example .env
 
 ```bash
 # 修改前
-OPEN_NOTEBOOK_ENCRYPTION_KEY=change-me-to-a-secret-string
+SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 
 # 修改后（示例）
-OPEN_NOTEBOOK_ENCRYPTION_KEY=open-notebook-secret-key-2026
+SUNRISE_NOTE_ENCRYPTION_KEY=sunrise-note-secret-key-2026
 ```
 
 > **注意**：此密钥用于加密数据库中存储的 AI 提供商 API 密钥，丢失后无法解密已有凭证。
@@ -58,7 +58,7 @@ docker compose pull
 ```
 
 **本次启动实际情况**：
-- 镜像来源为官方 Docker Hub（`surrealdb/surrealdb:v2`、`lfnovo/open_notebook:v1-latest`）
+- 镜像来源为官方 Docker Hub（`surrealdb/surrealdb:v2`、`sunrise-cn/sunrise-note:v1-latest`）
 - 当前网络环境可直接下载，未出现超时或失败
 - 因此**没有使用国内镜像源**
 
@@ -73,9 +73,9 @@ docker compose up -d
 **输出示例**：
 ```text
 [+] Running 3/3
- ✔ Network open-notebook-1100_default        Created
- ✔ Container open-notebook-1100-surrealdb-1  Started
- ✔ Container open-notebook-1100-open_notebook-1  Started
+ ✔ Network sunrise-note-1100_default        Created
+ ✔ Container sunrise-note-1100-surrealdb-1  Started
+ ✔ Container sunrise-note-1100-sunrise_note-1  Started
 ```
 
 ### 第三步：等待服务初始化
@@ -101,7 +101,7 @@ curl -s -o /dev/null -w "%{http_code}" http://localhost:8502
 ### 第四步：查看日志确认迁移成功
 
 ```bash
-docker compose logs --tail=50 open_notebook
+docker compose logs --tail=50 sunrise_note
 ```
 
 **关键日志**：
@@ -144,8 +144,8 @@ docker compose down -v
 # 查看实时日志
 docker compose logs -f
 
-# 查看 open_notebook 日志
-docker compose logs -f open_notebook
+# 查看 sunrise_note 日志
+docker compose logs -f sunrise_note
 
 # 查看 surrealdb 日志
 docker compose logs -f surrealdb
@@ -184,8 +184,8 @@ docker compose restart
 services:
   surrealdb:
     image: docker.mirrors.ustc.edu.cn/surrealdb/surrealdb:v2
-  open_notebook:
-    image: docker.mirrors.ustc.edu.cn/lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: docker.mirrors.ustc.edu.cn/sunrise-cn/sunrise-note:v1-latest
 ```
 
 然后重新拉取：

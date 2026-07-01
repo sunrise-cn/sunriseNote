@@ -1,10 +1,10 @@
-# Open Notebook - 根目录 CLAUDE.md（中文版）
+# Sunrise Note - 根目录 CLAUDE.md（中文版）
 
-本文件为在 Open Notebook 项目上工作的贡献者提供架构层面的指导。
+本文件为在 Sunrise Note 项目上工作的贡献者提供架构层面的指导。
 
 ## 项目概述
 
-**Open Notebook** 是一个开源、注重隐私的 Google Notebook LM 替代品。它是一款 AI 驱动的研究助手，支持用户上传多模态内容（PDF、音频、视频、网页）、生成智能笔记、进行语义搜索、与 AI 模型对话，并制作专业播客——同时完全掌控数据并自由选择 AI 提供商。
+**Sunrise Note** 是一个开源、注重隐私的 Google Notebook LM 替代品。它是一款 AI 驱动的研究助手，支持用户上传多模态内容（PDF、音频、视频、网页）、生成智能笔记、进行语义搜索、与 AI 模型对话，并制作专业播客——同时完全掌控数据并自由选择 AI 提供商。
 
 **核心价值观**：隐私优先、多提供商 AI 支持、完全可自托管、开源透明。
 
@@ -59,7 +59,7 @@
 - **构建工具**：Webpack（通过 Next.js）
 - **国际化兼容**：所有前端改动必须同时考虑翻译 key
 
-### API 后端（`api/` + `open_notebook/`）
+### API 后端（`api/` + `sunrise_note/`）
 - **框架**：FastAPI 0.104+
 - **语言**：Python 3.11+
 - **工作流**：LangGraph 状态机
@@ -150,11 +150,11 @@
 
 - **[frontend/CLAUDE.md](frontend/CLAUDE.md)**：React/Next.js 架构、状态管理、API 集成
 - **[api/CLAUDE.md](api/CLAUDE.md)**：FastAPI 结构、服务模式、端点开发
-- **[open_notebook/CLAUDE.md](open_notebook/CLAUDE.md)**：后端核心、领域模型、LangGraph 工作流、AI 供给
-- **[open_notebook/domain/CLAUDE.md](open_notebook/domain/CLAUDE.md)**：数据模型、仓库模式、搜索函数
-- **[open_notebook/ai/CLAUDE.md](open_notebook/ai/CLAUDE.md)**：ModelManager、AI 提供商集成、Esperanto 使用
-- **[open_notebook/graphs/CLAUDE.md](open_notebook/graphs/CLAUDE.md)**：LangGraph 工作流设计、状态机
-- **[open_notebook/database/CLAUDE.md](open_notebook/database/CLAUDE.md)**：SurrealDB 操作、迁移、异步模式
+- **[sunrise_note/CLAUDE.md](sunrise_note/CLAUDE.md)**：后端核心、领域模型、LangGraph 工作流、AI 供给
+- **[sunrise_note/domain/CLAUDE.md](sunrise_note/domain/CLAUDE.md)**：数据模型、仓库模式、搜索函数
+- **[sunrise_note/ai/CLAUDE.md](sunrise_note/ai/CLAUDE.md)**：ModelManager、AI 提供商集成、Esperanto 使用
+- **[sunrise_note/graphs/CLAUDE.md](sunrise_note/graphs/CLAUDE.md)**：LangGraph 工作流设计、状态机
+- **[sunrise_note/database/CLAUDE.md](sunrise_note/database/CLAUDE.md)**：SurrealDB 操作、迁移、异步模式
 
 ---
 
@@ -188,7 +188,7 @@
 5. 通过 http://localhost:5055/docs 测试
 
 ### 新增 LangGraph 工作流
-1. 创建 `open_notebook/graphs/workflow_name.py`
+1. 创建 `sunrise_note/graphs/workflow_name.py`
 2. 定义 StateDict 和节点函数
 3. 使用 `.add_node()` / `.add_edge()` 构建图
 4. 在 service 中调用：`graph.ainvoke({"input": ...}, config={"..."})`
@@ -211,7 +211,7 @@
 
 ## 支持与社区
 
-- **文档**：https://open-notebook.ai
+- **文档**：https://sunrise-note.ai
 - **Discord**：https://discord.gg/37XJPXfz2w
-- **Issues**：https://github.com/lfnovo/open-notebook/issues
+- **Issues**：https://github.com/sunrise-cn/sunriseNote/issues
 - **许可证**：MIT（见 LICENSE）

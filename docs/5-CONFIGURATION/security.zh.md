@@ -1,12 +1,12 @@
 # 安全配置
 
-用密码认证和生产加固保护你的 Open Notebook 部署。
+用密码认证和生产加固保护你的 Sunrise Note 部署。
 
 ---
 
 ## API 密钥加密
 
-Open Notebook 使用 Fernet 对称加密（AES-128-CBC with HMAC-SHA256）加密存储在数据库中的 API 密钥。
+Sunrise Note 使用 Fernet 对称加密（AES-128-CBC with HMAC-SHA256）加密存储在数据库中的 API 密钥。
 
 ### 配置方法
 
@@ -21,7 +21,7 @@ Open Notebook 使用 Fernet 对称加密（AES-128-CBC with HMAC-SHA256）加密
 
 ```bash
 # .env 或 docker.env
-OPEN_NOTEBOOK_ENCRYPTION_KEY=my-secret-passphrase
+SUNRISE_NOTE_ENCRYPTION_KEY=my-secret-passphrase
 ```
 
 任何字符串都可以 — 它会在内部通过 SHA-256 安全派生。生产部署使用强密码。
@@ -30,10 +30,10 @@ OPEN_NOTEBOOK_ENCRYPTION_KEY=my-secret-passphrase
 
 | Setting | Default | Security Level |
 |---------|---------|----------------|
-| Password | `open-notebook-change-me` | Development only |
+| Password | `sunrise-note-change-me` | Development only |
 | Encryption Key | **None**（必须配置） | API 密钥存储必需 |
 
-**加密密钥没有默认值。** 你必须在使用 API 密钥配置功能前设置 `OPEN_NOTEBOOK_ENCRYPTION_KEY`。没有它，加密/解密 API 密钥会失败。
+**加密密钥没有默认值。** 你必须在使用 API 密钥配置功能前设置 `SUNRISE_NOTE_ENCRYPTION_KEY`。没有它，加密/解密 API 密钥会失败。
 
 ### Docker Secrets 支持
 
@@ -41,8 +41,8 @@ OPEN_NOTEBOOK_ENCRYPTION_KEY=my-secret-passphrase
 
 ```yaml
 environment:
-  - OPEN_NOTEBOOK_PASSWORD_FILE=/run/secrets/app_password
-  - OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
+  - SUNRISE_NOTE_PASSWORD_FILE=/run/secrets/app_password
+  - SUNRISE_NOTE_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
 ```
 
 ### 安全说明
@@ -84,12 +84,12 @@ environment:
 ```yaml
 # 添加到你的 docker-compose.yml（需要 surrealdb 服务，参见安装指南）
 services:
-  open_notebook:
-    image: lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: sunrise-cn/sunrise-note:v1-latest
     pull_policy: always
     environment:
-      - OPEN_NOTEBOOK_ENCRYPTION_KEY=your-secret-encryption-key
-      - OPEN_NOTEBOOK_PASSWORD=your_secure_password
+      - SUNRISE_NOTE_ENCRYPTION_KEY=your-secret-encryption-key
+      - SUNRISE_NOTE_PASSWORD=your_secure_password
     # ... 其余配置
 ```
 
@@ -97,8 +97,8 @@ services:
 
 ```bash
 # docker.env
-OPEN_NOTEBOOK_ENCRYPTION_KEY=your-secret-encryption-key
-OPEN_NOTEBOOK_PASSWORD=your_secure_password
+SUNRISE_NOTE_ENCRYPTION_KEY=your-secret-encryption-key
+SUNRISE_NOTE_PASSWORD=your_secure_password
 ```
 
 > **重要**：加密密钥是凭证存储**必需的**。没有它，你无法通过 Settings UI 保存 AI 提供商凭证。如果更改或丢失加密密钥，所有存储的凭证都无法读取。
@@ -107,7 +107,7 @@ OPEN_NOTEBOOK_PASSWORD=your_secure_password
 
 ```bash
 # .env
-OPEN_NOTEBOOK_PASSWORD=your_secure_password
+SUNRISE_NOTE_PASSWORD=your_secure_password
 ```
 
 ---
@@ -118,20 +118,20 @@ OPEN_NOTEBOOK_PASSWORD=your_secure_password
 
 ```bash
 # 强：20+ 字符，大小写混合、数字、符号
-OPEN_NOTEBOOK_PASSWORD=MySecure2024!Research#Tool
-OPEN_NOTEBOOK_PASSWORD=Notebook$Dev$2024$Strong!
+SUNRISE_NOTE_PASSWORD=MySecure2024!Research#Tool
+SUNRISE_NOTE_PASSWORD=Notebook$Dev$2024$Strong!
 
 # 生成（推荐）
-OPEN_NOTEBOOK_PASSWORD=$(openssl rand -base64 24)
+SUNRISE_NOTE_PASSWORD=$(openssl rand -base64 24)
 ```
 
 ### 差密码
 
 ```bash
 # 不要使用这些
-OPEN_NOTEBOOK_PASSWORD=password123
-OPEN_NOTEBOOK_PASSWORD=opennotebook
-OPEN_NOTEBOOK_PASSWORD=admin
+SUNRISE_NOTE_PASSWORD=password123
+SUNRISE_NOTE_PASSWORD=opennotebook
+SUNRISE_NOTE_PASSWORD=admin
 ```
 
 ---
@@ -247,11 +247,11 @@ async function getNotebooks() {
 ```yaml
 # 添加到你的 docker-compose.yml（需要 surrealdb 服务，参见安装指南）
 services:
-  open_notebook:
-    image: lfnovo/open_notebook:v1-latest
+  sunrise_note:
+    image: sunrise-cn/sunrise-note:v1-latest
     environment:
-      - OPEN_NOTEBOOK_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
-      - OPEN_NOTEBOOK_PASSWORD_FILE=/run/secrets/app_password
+      - SUNRISE_NOTE_ENCRYPTION_KEY_FILE=/run/secrets/encryption_key
+      - SUNRISE_NOTE_PASSWORD_FILE=/run/secrets/app_password
     secrets:
       - app_password
       - encryption_key
@@ -286,8 +286,8 @@ secrets:
 
 部署前检查：
 
-- [ ] `OPEN_NOTEBOOK_ENCRYPTION_KEY` 已设置且强
-- [ ] `OPEN_NOTEBOOK_PASSWORD` 已设置且强（或已替换为 OAuth/JWT）
+- [ ] `SUNRISE_NOTE_ENCRYPTION_KEY` 已设置且强
+- [ ] `SUNRISE_NOTE_PASSWORD` 已设置且强（或已替换为 OAuth/JWT）
 - [ ] 密钥未提交到版本控制
 - [ ] 使用 HTTPS
 - [ ] 配置了反向代理

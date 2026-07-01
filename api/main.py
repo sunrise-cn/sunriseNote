@@ -36,18 +36,18 @@ from api.routers import (
     transformations,
 )
 from api.routers import commands as commands_router
-from open_notebook.database.async_migrate import AsyncMigrationManager
-from open_notebook.exceptions import (
+from sunrise_note.database.async_migrate import AsyncMigrationManager
+from sunrise_note.exceptions import (
     AuthenticationError,
     ConfigurationError,
     ExternalServiceError,
     InvalidInputError,
     NetworkError,
     NotFoundError,
-    OpenNotebookError,
+    SunriseNoteError,
     RateLimitError,
 )
-from open_notebook.utils.encryption import get_secret_from_env
+from sunrise_note.utils.encryption import get_secret_from_env
 
 
 def _parse_cors_origins(raw: str) -> list[str]:
@@ -105,11 +105,11 @@ async def lifespan(app: FastAPI):
     logger.info("Starting API initialization...")
 
     # Security check: Encryption key
-    if not get_secret_from_env("OPEN_NOTEBOOK_ENCRYPTION_KEY"):
+    if not get_secret_from_env("SUNRISE_NOTE_ENCRYPTION_KEY"):
         logger.warning(
-            "OPEN_NOTEBOOK_ENCRYPTION_KEY not set. "
+            "SUNRISE_NOTE_ENCRYPTION_KEY not set. "
             "API key encryption will fail until this is configured. "
-            "Set OPEN_NOTEBOOK_ENCRYPTION_KEY to any secret string."
+            "Set SUNRISE_NOTE_ENCRYPTION_KEY to any secret string."
         )
 
     # Run database migrations
@@ -138,7 +138,7 @@ async def lifespan(app: FastAPI):
 
     # Run podcast profile data migration (legacy strings -> Model registry)
     try:
-        from open_notebook.podcasts.migration import migrate_podcast_profiles
+        from sunrise_note.podcasts.migration import migrate_podcast_profiles
 
         await migrate_podcast_profiles()
     except Exception as e:
@@ -155,8 +155,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="Open Notebook API",
-    description="API for Open Notebook - Research Assistant",
+    title="Sunrise Note API",
+    description="API for Sunrise Note - Research Assistant",
     lifespan=lifespan,
 )
 
@@ -277,8 +277,8 @@ async def external_service_error_handler(request: Request, exc: ExternalServiceE
     )
 
 
-@app.exception_handler(OpenNotebookError)
-async def open_notebook_error_handler(request: Request, exc: OpenNotebookError):
+@app.exception_handler(SunriseNoteError)
+async def sunrise_note_error_handler(request: Request, exc: SunriseNoteError):
     return JSONResponse(
         status_code=500,
         content={"detail": str(exc)},
@@ -314,7 +314,7 @@ app.include_router(languages.router, prefix="/api", tags=["languages"])
 
 @app.get("/")
 async def root():
-    return {"message": "Open Notebook API is running"}
+    return {"message": "Sunrise Note API is running"}
 
 
 @app.get("/health")

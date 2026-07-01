@@ -21,13 +21,13 @@
     <a href="https://www.open-notebook.ai"><strong>访问官网 »</strong></a>
     <br />
     <br />
-    <a href="docs/0-START-HERE/index.md">📚 开始使用</a>
+    <a href="docs/0-START-HERE/index.zh.md">📚 开始使用</a>
     ·
-    <a href="docs/3-USER-GUIDE/index.md">📖 用户指南</a>
+    <a href="docs/3-USER-GUIDE/index.zh.md">📖 用户指南</a>
     ·
-    <a href="docs/2-CORE-CONCEPTS/index.md">✨ 功能特性</a>
+    <a href="docs/2-CORE-CONCEPTS/index.zh.md">✨ 功能特性</a>
     ·
-    <a href="docs/1-INSTALLATION/index.md">🚀 部署</a>
+    <a href="docs/1-INSTALLATION/index.zh.md">🚀 部署</a>
   </p>
 </div>
 
@@ -172,15 +172,15 @@ docker compose up -d
 ### 📚 更多安装选项
 
 - **[使用 Ollama（免费本地 AI）](examples/docker-compose-ollama.yml)** - 无需 API 费用本地运行模型
-- **[从源码安装（开发者）](docs/1-INSTALLATION/from-source.md)** - 用于开发和贡献
-- **[完整安装指南](docs/1-INSTALLATION/index.md)** - 所有部署场景
+- **[从源码安装（开发者）](docs/1-INSTALLATION/from-source.zh.md)** - 用于开发和贡献
+- **[完整安装指南](docs/1-INSTALLATION/index.zh.md)** - 所有部署场景
 
 ---
 
 ### 📖 需要帮助？
 
 - **🤖 AI 安装助手**：[专门帮你安装的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-open-notebook-installation-assistant)
-- **🆘 故障排除**：[5 分钟故障排除指南](docs/6-TROUBLESHOOTING/quick-fixes.md)
+- **🆘 故障排除**：[5 分钟故障排除指南](docs/6-TROUBLESHOOTING/quick-fixes.zh.md)
 - **💬 社区支持**：[Discord 服务器](https://discord.gg/37XJPXfz2w)
 - **🐛 报告问题**：[GitHub Issues](https://github.com/lfnovo/open-notebook/issues)
 
@@ -244,27 +244,27 @@ docker compose up -d
 ## 📚 文档
 
 ### 入门
-- **[📖 介绍](docs/0-START-HERE/index.md)** - 了解 Open Notebook 提供什么
-- **[⚡ 快速开始](docs/0-START-HERE/quick-start-local.md)** - 5 分钟内上手
-- **[🔧 安装](docs/1-INSTALLATION/index.md)** - 完整安装指南
-- **[🎯 你的第一个笔记本](docs/3-USER-GUIDE/creating-notebooks.md)** - 分步教程
+- **[📖 介绍](docs/0-START-HERE/index.zh.md)** - 了解 Open Notebook 提供什么
+- **[⚡ 快速开始](docs/0-START-HERE/quick-start-local.zh.md)** - 5 分钟内上手
+- **[🔧 安装](docs/1-INSTALLATION/index.zh.md)** - 完整安装指南
+- **[🎯 你的第一个笔记本](docs/3-USER-GUIDE/creating-notebooks.zh.md)** - 分步教程
 
 ### 用户指南
-- **[📱 界面概览](docs/3-USER-GUIDE/interface-overview.md)** - 了解界面布局
-- **[📚 笔记本](docs/3-USER-GUIDE/notebooks-sources-notes.md)** - 组织你的研究
-- **[📄 来源](docs/3-USER-GUIDE/adding-sources.md)** - 管理内容类型
-- **[📝 笔记](docs/3-USER-GUIDE/working-with-notes.md)** - 创建和管理笔记
-- **[💬 聊天](docs/3-USER-GUIDE/chat-effectively.md)** - AI 对话
-- **[🔍 搜索](docs/3-USER-GUIDE/search.md)** - 查找信息
+- **[📱 界面概览](docs/3-USER-GUIDE/interface-overview.zh.md)** - 了解界面布局
+- **[📚 笔记本](docs/2-CORE-CONCEPTS/notebooks-sources-notes.zh.md)** - 组织你的研究
+- **[📄 来源](docs/3-USER-GUIDE/adding-sources.zh.md)** - 管理内容类型
+- **[📝 笔记](docs/3-USER-GUIDE/working-with-notes.zh.md)** - 创建和管理笔记
+- **[💬 聊天](docs/3-USER-GUIDE/chat-effectively.zh.md)** - AI 对话
+- **[🔍 搜索](docs/3-USER-GUIDE/search.zh.md)** - 查找信息
 
 ### 高级主题
-- **[🎙️ 播客生成](docs/2-CORE-CONCEPTS/podcasts-explained.md)** - 创建专业播客
-- **[🔧 内容转换](docs/2-CORE-CONCEPTS/transformations.md)** - 自定义内容处理
-- **[🤖 AI 模型](docs/4-AI-PROVIDERS/index.md)** - AI 模型配置
-- **[🔌 MCP 集成](docs/5-CONFIGURATION/mcp-integration.md)** - 连接 Claude Desktop、VS Code 等 MCP 客户端
-- **[🔧 REST API 参考](docs/7-DEVELOPMENT/api-reference.md)** - 完整 API 文档
-- **[🔐 安全](docs/5-CONFIGURATION/security.md)** - 密码保护和隐私
-- **[🚀 部署](docs/1-INSTALLATION/index.md)** - 所有场景的完整部署指南
+- **[🎙️ 播客生成](docs/2-CORE-CONCEPTS/podcasts-explained.zh.md)** - 创建专业播客
+- **[🔧 内容转换](docs/3-USER-GUIDE/transformations.zh.md)** - 自定义内容处理
+- **[🤖 AI 模型](docs/4-AI-PROVIDERS/index.zh.md)** - AI 模型配置
+- **[🔌 MCP 集成](docs/5-CONFIGURATION/mcp-integration.zh.md)** - 连接 Claude Desktop、VS Code 等 MCP 客户端
+- **[🔧 REST API 参考](docs/7-DEVELOPMENT/api-reference.zh.md)** - 完整 API 文档
+- **[🔐 安全](docs/5-CONFIGURATION/security.zh.md)** - 密码保护和隐私
+- **[🚀 部署](docs/1-INSTALLATION/index.zh.md)** - 所有场景的完整部署指南
 
 <p align="right">(<a href="#readme-top">返回顶部</a>)</p>
 
@@ -291,9 +291,9 @@ docker compose up -d
 
 ## 📖 需要帮助？
 - **🤖 AI 安装助手**：我们有一个[专门帮你安装 Open Notebook 的 CustomGPT](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-open-notebook-installation-assistant) - 它会一步步指导你！
-- **刚接触 Open Notebook？** 从我们的[入门指南](docs/0-START-HERE/index.md)开始
-- **需要安装帮助？** 查看我们的[安装指南](docs/1-INSTALLATION/index.md)
-- **想看实际效果？** 尝试我们的[快速开始教程](docs/0-START-HERE/quick-start-local.md)
+- **刚接触 Open Notebook？** 从我们的[入门指南](docs/0-START-HERE/index.zh.md)开始
+- **需要安装帮助？** 查看我们的[安装指南](docs/1-INSTALLATION/index.zh.md)
+- **想看实际效果？** 尝试我们的[快速开始教程](docs/0-START-HERE/quick-start-local.zh.md)
 
 ## 🤝 社区与贡献
 

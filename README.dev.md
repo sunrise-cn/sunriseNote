@@ -1,449 +1,191 @@
-# Developer Guide
+<a id="readme-dev-top"></a>
 
-This guide is for developers working on Sunrise Note. For end-user documentation, see [README.md](README.md) and [docs/](docs/).
+<div align="center">
+  <h1 align="center">Sunrise Note · 开发者指南</h1>
 
-## Quick Start for Development
+  <p align="center">
+    为二次开发与本地调试准备的快速参考手册。
+  </p>
+
+  <p align="center">
+    <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white&labelColor=1a1a1a" alt="Python"></a>
+    <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white&labelColor=1a1a1a" alt="Next.js"></a>
+    <a href="https://surrealdb.com/"><img src="https://img.shields.io/badge/SurrealDB-v2-FF5E00?style=for-the-badge&logo=databricks&logoColor=white&labelColor=1a1a1a" alt="SurrealDB"></a>
+    <a href="https://www.langchain.com/"><img src="https://img.shields.io/badge/LangGraph-Workflow-3A3A3A?style=for-the-badge&logo=chainlink&logoColor=white&labelColor=1a1a1a" alt="LangGraph"></a>
+  </p>
+
+  <p align="center">
+    <a href="README.zh.md">用户 README</a> ·
+    <a href="docs/7-DEVELOPMENT/index.zh.md">开发文档</a>
+  </p>
+</div>
+
+---
+
+## 🚀 开发快速开始
+
+### 前置条件
+
+- Python 3.11+
+- Node.js 20+
+- [uv](https://docs.astral.sh/uv/) 包管理器
+- Docker Desktop（用于 SurrealDB）
+
+### 一键启动
 
 ```bash
-# 1. Clone and setup
-git clone https://github.com/sunrise-cn/sunriseNote.git
-cd sunrise-note
+# 1. 安装依赖
+uv sync
 
-# 2. Copy environment files
+# 2. 复制环境变量
 cp .env.example .env
-cp .env.example docker.env
 
-# 3. Install dependencies
-uv sync
-
-# 4. Start all services (recommended for development)
+# 3. 启动数据库 + API + Worker + 前端
 make start-all
 ```
 
-## Development Workflows
-
-### When to Use What?
-
-| Workflow | Use Case | Speed | Production Parity |
-|----------|----------|-------|-------------------|
-| **Local Services** (`make start-all`) | Day-to-day development, fastest iteration | ⚡⚡⚡ Fast | Medium |
-| **Docker Compose** (`make dev`) | Testing containerized setup | ⚡⚡ Medium | High |
-| **Local Docker Build** (`make docker-build-local`) | Testing Dockerfile changes | ⚡ Slow | Very High |
-| **Multi-platform Build** (`make docker-push`) | Publishing releases | 🐌 Very Slow | Exact |
+服务启动后：
+- 前端：**http://localhost:3000**
+- API 文档：**http://localhost:5055/docs**
+- 数据库：**ws://localhost:8000**
 
 ---
 
-## 1. Local Development (Recommended)
+## 🛠️ 本地开发工作流
 
-**Best for:** Daily development, hot reload, debugging
+| 命令 | 作用 |
+|---|---|
+| `make start-all` | 启动全部服务（推荐日常开发） |
+| `make database` | 仅启动 SurrealDB |
+| `make api` | 仅启动 FastAPI 后端 |
+| `make frontend` | 仅启动 Next.js 前端 |
+| `make worker` | 仅启动后台 Worker |
+| `make status` | 查看运行状态 |
+| `make stop-all` | 停止所有服务 |
 
-### Setup
-
-```bash
-# Start database
-make database
-
-# Start all services (DB + API + Worker + Frontend)
-make start-all
-```
-
-### What This Does
-
-1. Starts SurrealDB in Docker (port 8000)
-2. Starts FastAPI backend (port 5055)
-3. Starts background worker (surreal-commands)
-4. Starts Next.js frontend (port 3000)
-
-### Individual Services
+### 代码质量
 
 ```bash
-# Just the database
-make database
-
-# Just the API
-make api
-
-# Just the frontend
-make frontend
-
-# Just the worker
-make worker
-```
-
-### Checking Status
-
-```bash
-# See what's running
-make status
-
-# Stop everything
-make stop-all
-```
-
-### Advantages
-- ✅ Fastest iteration (hot reload)
-- ✅ Easy debugging (direct process access)
-- ✅ Low resource usage
-- ✅ Direct log access
-
-### Disadvantages
-- ❌ Doesn't test Docker build
-- ❌ Environment may differ from production
-- ❌ Requires local Python/Node setup
-
----
-
-## 2. Docker Compose Development
-
-**Best for:** Testing containerized setup, CI/CD verification
-
-```bash
-# Start with dev profile
-make dev
-
-# Or full stack
-make full
-```
-
-### Configuration Files
-
-- `docker-compose.dev.yml` - Development setup
-- `docker-compose.full.yml` - Full stack setup
-- `docker-compose.yml` - Base configuration
-
-### Advantages
-- ✅ Closer to production environment
-- ✅ Isolated dependencies
-- ✅ Easy to share exact environment
-
-### Disadvantages
-- ❌ Slower rebuilds
-- ❌ More complex debugging
-- ❌ Higher resource usage
-
----
-
-## 3. Testing Production Docker Images
-
-**Best for:** Verifying Dockerfile changes before publishing
-
-### Build Locally
-
-```bash
-# Build production image for your platform only
-make docker-build-local
-```
-
-This creates two tags:
-- `sunrise-cn/sunrise-note:<version>` (from pyproject.toml)
-- `sunrise-cn/sunrise-note:local`
-
-### Run Locally
-
-```bash
-docker run -p 5055:5055 -p 3000:3000 sunrise-cn/sunrise-note:local
-```
-
-### When to Use
-- ✅ Before pushing to registry
-- ✅ Testing Dockerfile changes
-- ✅ Debugging production-specific issues
-- ✅ Verifying build process
-
----
-
-## 4. Publishing Docker Images
-
-### Workflow
-
-```bash
-# 1. Test locally first
-make docker-build-local
-
-# 2. If successful, push version tag (no latest update)
-make docker-push
-
-# 3. Test the pushed version in staging/production
-
-# 4. When ready, promote to latest
-make docker-push-latest
-```
-
-### Available Commands
-
-| Command | What It Does | Updates Latest? |
-|---------|--------------|-----------------|
-| `make docker-build-local` | Build for current platform only | No registry push |
-| `make docker-push` | Push version tags to registries | ❌ No |
-| `make docker-push-latest` | Push version + update v1-latest | ✅ Yes |
-| `make docker-release` | Full release (same as docker-push-latest) | ✅ Yes |
-
-### Publishing Details
-
-- **Platforms:** `linux/amd64`, `linux/arm64`
-- **Registries:** Docker Hub + GitHub Container Registry
-- **Image Variants:** Regular + Single-container (`-single`)
-- **Version Source:** `pyproject.toml`
-
-### Creating Git Tags
-
-```bash
-# Create and push git tag matching pyproject.toml version
-make tag
+make ruff      # 自动修复代码风格
+make lint      # 类型检查
+uv run pytest tests/   # 运行测试
+make clean-cache       # 清理缓存
 ```
 
 ---
 
-## Code Quality
+## 📦 常用开发任务
 
-```bash
-# Run linter with auto-fix
-make ruff
+### 添加新的 API 端点
 
-# Run type checking
-make lint
+1. 在 `api/routers/` 创建路由文件
+2. 在 `api/` 下创建对应 service
+3. 在 `api/models.py` 定义请求/响应模型
+4. 在 `api/main.py` 注册路由
 
-# Run tests
-uv run pytest tests/
+### 添加新的 LangGraph 工作流
 
-# Clean cache directories
-make clean-cache
-```
+1. 创建 `sunrise_note/graphs/workflow_name.py`
+2. 定义 `StateDict` 与节点函数
+3. 使用 `.add_node()` / `.add_edge()` 构建图
+4. 在 service 中调用：`graph.ainvoke({"input": ...})`
 
----
+### 添加数据库迁移
 
-## Common Development Tasks
-
-### Adding a New Feature
-
-1. Create feature branch
-2. Develop using `make start-all`
-3. Write tests
-4. Run `make ruff` and `make lint`
-5. Test with `make docker-build-local`
-6. Create PR
-
-### Fixing a Bug
-
-1. Reproduce locally with `make start-all`
-2. Add test case demonstrating bug
-3. Fix the bug
-4. Verify test passes
-5. Check with `make docker-build-local`
-
-### Updating Dependencies
-
-```bash
-# Add Python dependency
-uv add package-name
-
-# Update dependencies
-uv sync
-
-# Frontend dependencies
-cd frontend && npm install package-name
-```
-
-### Adding a New Language (i18n)
-
-Sunrise Note supports internationalization. To add a new language:
-
-1. **Create locale file**: Copy an existing locale as template
-   ```bash
-   cp frontend/src/lib/locales/en-US/index.ts frontend/src/lib/locales/pt-BR/index.ts
-   ```
-
-2. **Translate all strings** in the new file. The structure includes:
-   - `common`: Shared UI elements (buttons, labels)
-   - `notebooks`, `sources`, `notes`: Feature-specific strings
-   - `chat`, `search`, `podcasts`: Module-specific strings
-   - `apiErrors`: Error message translations
-
-3. **Register the locale** in `frontend/src/lib/locales/index.ts`:
-   ```typescript
-   import { ptBR } from './pt-BR'
-
-   export const locales = {
-     'en-US': enUS,
-     'zh-CN': zhCN,
-     'zh-TW': zhTW,
-     'pt-BR': ptBR,  // Add your locale
-   }
-   ```
-
-4. **Add date-fns locale** in `frontend/src/lib/utils/date-locale.ts`:
-   ```typescript
-   import { zhCN, enUS, zhTW, ptBR } from 'date-fns/locale'
-
-   const LOCALE_MAP: Record<string, Locale> = {
-     'zh-CN': zhCN,
-     'zh-TW': zhTW,
-     'en-US': enUS,
-     'pt-BR': ptBR,  // Add your locale
-   }
-   ```
-
-5. **Test**: Switch languages using the language toggle in the UI header.
-
-### Database Migrations
-
-Database migrations run **automatically** when the API starts.
-
-1. Create migration file: `migrations/XXX_description.surql`
-2. Write SurrealQL schema changes
-3. (Optional) Create rollback: `migrations/XXX_description_down.surql`
-4. Restart API - migration runs on startup
+1. 创建 `migrations/XXX_description.surql`
+2. 编写 SurrealQL 变更
+3. （可选）创建 `migrations/XXX_description_down.surql` 回滚
+4. 重启 API，迁移自动执行
 
 ---
 
-## Troubleshooting
-
-### Services Won't Start
-
-```bash
-# Check status
-make status
-
-# Check database
-docker compose ps surrealdb
-
-# View logs
-docker compose logs surrealdb
-
-# Restart everything
-make stop-all
-make start-all
-```
-
-### Port Already in Use
-
-```bash
-# Find process using port
-lsof -i :5055
-lsof -i :3000
-lsof -i :8000
-
-# Kill stuck processes
-make stop-all
-```
-
-### Database Connection Issues
-
-```bash
-# Verify SurrealDB is running
-docker compose ps surrealdb
-
-# Check connection settings in .env
-cat .env | grep SURREAL
-```
-
-### Docker Build Fails
-
-```bash
-# Clean Docker cache
-docker builder prune
-
-# Reset buildx
-make docker-buildx-reset
-
-# Try local build first
-make docker-build-local
-```
-
----
-
-## Project Structure
+## 🌲 项目结构
 
 ```
-sunrise-note/
-├── api/                    # FastAPI backend
-├── frontend/               # Next.js React frontend
-├── sunrise_note/          # Python core library
-│   ├── domain/            # Domain models
-│   ├── graphs/            # LangGraph workflows
-│   ├── ai/                # AI provider integration
-│   └── database/          # SurrealDB operations
-├── migrations/             # Database migrations
-├── tests/                  # Test suite
-├── docs/                   # User documentation
-└── Makefile               # Development commands
+sunriseNote/
+├── api/                  # FastAPI 后端与 REST 端点
+├── frontend/             # Next.js + React 前端
+├── sunrise_note/         # Python 核心库
+│   ├── ai/               # AI 提供商集成（Esperanto / ModelManager）
+│   ├── database/         # SurrealDB 异步操作与迁移
+│   ├── domain/           # 领域模型与仓库
+│   └── graphs/           # LangGraph 工作流
+├── commands/             # 异步命令与任务
+├── migrations/           # SurrealQL 迁移文件
+├── prompts/              # Jinja2 提示词模板
+├── tests/                # 测试套件
+└── docs/                 # 用户与开发文档
 ```
 
-See component-specific CLAUDE.md files for detailed architecture:
+详细架构请参考各模块 CLAUDE.md：
 - [frontend/CLAUDE.md](frontend/CLAUDE.md)
 - [api/CLAUDE.md](api/CLAUDE.md)
 - [sunrise_note/CLAUDE.md](sunrise_note/CLAUDE.md)
+- [sunrise_note/domain/CLAUDE.md](sunrise_note/domain/CLAUDE.md)
+- [sunrise_note/ai/CLAUDE.md](sunrise_note/ai/CLAUDE.md)
+- [sunrise_note/graphs/CLAUDE.md](sunrise_note/graphs/CLAUDE.md)
+- [sunrise_note/database/CLAUDE.md](sunrise_note/database/CLAUDE.md)
 
 ---
 
-## Environment Variables
+## 🔐 环境变量
 
-### Required for Local Development
+本地开发最小配置：
 
 ```bash
-# .env file
 SURREAL_URL=ws://localhost:8000
 SURREAL_USER=root
 SURREAL_PASS=root
+SURREAL_NS=sunrise_note
 SURREAL_DB=sunrise_note
-SURREAL_NS=production
 
-# AI Provider (at least one required)
+# 至少配置一个 AI 提供商
 OPENAI_API_KEY=sk-...
-# OR
-ANTHROPIC_API_KEY=sk-ant-...
-# OR configure other providers (see docs/5-CONFIGURATION/)
+# 或 ANTHROPIC_API_KEY / GOOGLE_API_KEY / GROQ_API_KEY 等
 ```
 
-See [docs/5-CONFIGURATION/](docs/5-CONFIGURATION/) for complete configuration guide.
+完整配置请参考 [docs/5-CONFIGURATION/index.zh.md](docs/5-CONFIGURATION/index.zh.md)。
 
 ---
 
-## Performance Tips
+## 🧯 故障排除
 
-### Speed Up Local Development
-
-1. **Use `make start-all`** instead of Docker for daily work
-2. **Keep SurrealDB running** between sessions (`make database`)
-3. **Use `make docker-build-local`** only when testing Dockerfile changes
-4. **Skip multi-platform builds** until ready to publish
-
-### Reduce Resource Usage
+### 服务无法启动
 
 ```bash
-# Stop unused services
-make stop-all
+make status                         # 查看运行状态
+docker compose ps surrealdb         # 检查数据库容器
+docker compose logs surrealdb       # 查看数据库日志
+make stop-all && make start-all     # 重启全部
+```
 
-# Clean up Docker
-docker system prune -a
+### 端口占用
 
-# Clean Python cache
-make clean-cache
+```bash
+lsof -i :5055   # API 端口
+lsof -i :3000   # 前端端口
+lsof -i :8000   # 数据库端口
+```
+
+### 数据库连接失败
+
+```bash
+docker compose ps surrealdb
+grep SURREAL .env
+```
+
+### Docker 构建失败
+
+```bash
+docker builder prune                # 清理构建缓存
+make docker-buildx-reset            # 重置 buildx
+make docker-build-local             # 先本地单平台构建测试
 ```
 
 ---
 
-## TODO: Sections to Add
+## 📄 许可证
 
-- [ ] Frontend development guide (hot reload, component structure)
-- [ ] API development guide (adding endpoints, services)
-- [ ] LangGraph workflow development
-- [ ] Testing strategy and coverage
-- [ ] Debugging tips (VSCode/PyCharm setup)
-- [ ] CI/CD pipeline overview
-- [ ] Release process checklist
-- [ ] Common error messages and solutions
+Sunrise Note 使用 [MIT License](LICENSE) 开源。
 
----
-
-## Resources
-
-- **Documentation:** https://sunrise-note.ai
-- **Discord:** https://discord.gg/37XJPXfz2w
-- **Issues:** https://github.com/sunrise-cn/sunriseNote/issues
-- **Contributing:** [CONTRIBUTING.md](CONTRIBUTING.md)
-- **Maintainer Guide:** [MAINTAINER_GUIDE.md](MAINTAINER_GUIDE.md)
-
----
-
-**Last Updated:** January 2025
+<p align="right">(<a href="#readme-dev-top">返回顶部</a>)</p>

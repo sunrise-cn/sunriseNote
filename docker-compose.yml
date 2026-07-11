@@ -10,17 +10,22 @@ services:
     environment:
       - SURREAL_EXPERIMENTAL_GRAPHQL=true
     restart: always
-    pull_policy: always
+    pull_policy: never
 
   sunrise_note:
-    image: sunrise-cn/sunrise-note:v1-latest
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        NPM_REGISTRY: https://registry.npmmirror.com
     ports:
       - "8502:8502"  # Web UI
       - "5055:5055"  # REST API
     environment:
-      # REQUIRED: Change this to your own secret string
-      # This encrypts your API keys in the database
-      - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
+      # REQUIRED: Change this to your own secret string and keep it stable.
+      # Credentials are encrypted with this key in the database; changing it
+      # later will make existing stored API keys unreadable.
+      - SUNRISE_NOTE_ENCRYPTION_KEY=sunrise-note-local-dev-key
 
       # Database connection (default values - no need to change)
       - SURREAL_URL=ws://surrealdb:8000/rpc
@@ -29,8 +34,7 @@ services:
       - SURREAL_NAMESPACE=sunrise_note
       - SURREAL_DATABASE=sunrise_note
     volumes:
-      - ./notebook_data:/app/data
+      - ./notebook_data:/app/data # 上传文件、SQLite checkpoints
     depends_on:
       - surrealdb
     restart: always
-    pull_policy: always

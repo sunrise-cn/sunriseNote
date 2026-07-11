@@ -35,7 +35,8 @@ services:
       - SURREAL_NAMESPACE=sunrise_note
       - SURREAL_DATABASE=sunrise_note
     volumes:
-      - ./data:/app/data
+      - ./data:/app/data          # Uploads, SQLite checkpoints
+      - ./surreal_data:/mydata    # SurrealDB database files (REQUIRED for persistence)
     restart: always
 ```
 
@@ -45,6 +46,15 @@ docker compose up -d
 ```
 
 Access: `http://localhost:8502`
+
+> **⚠️ Persistence warning**: both volume mounts above are required. If you omit
+> `./surreal_data:/mydata`, the embedded SurrealDB database will be recreated
+> inside the container every time the container is rebuilt, and all notebooks,
+> sources, notes, and API credentials will appear to be lost.
+>
+> Also keep `SUNRISE_NOTE_ENCRYPTION_KEY` identical across restarts. Credentials
+> are encrypted with this key in the database; changing it will make existing
+> stored API keys unreadable.
 
 Then configure your AI provider:
 1. Go to **Settings** → **API Keys**

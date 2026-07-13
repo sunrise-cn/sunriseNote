@@ -1,244 +1,121 @@
-"""
-Async migration system for SurrealDB using the official Python client.
-Based on patterns from sblpy migration system.
+"""Async migration orchestrator using Alembic for PostgreSQL.
+
+This module replaces the previous SurrealDB ``AsyncMigrationManager`` with a
+thin async wrapper around Alembic's ``upgrade head`` command. It keeps the same
+public API so that ``api/main.py`` does not need to change.
 """
 
+import asyncio
+import os
+from pathlib import Path
 from typing import List
 
+from alembic import command
+from alembic.config import Config
 from loguru import logger
 
-from .repository import db_connection, repo_query
+
+_ALEMBIC_INI = Path(__file__).parent / "migrations_pg" / "alembic.ini"
+
+
+def _get_alembic_config() -> Config:
+    """Build an Alembic config, optionally overriding the DSN."""
+    config = Config(str(_ALEMBIC_INI))
+    postgres_url = os.getenv("POSTGRES_URL")
+    if postgres_url:
+        config.set_main_option("sqlalchemy.url", postgres_url)
+    return config
 
 
 class AsyncMigration:
-    """
-    Handles individual migration operations with async support.
-    """
+    """Backwards-compatible no-op wrapper for a single migration file."""
 
     def __init__(self, sql: str) -> None:
-        """Initialize migration with SQL content."""
         self.sql = sql
 
     @classmethod
     def from_file(cls, file_path: str) -> "AsyncMigration":
-        """Create migration from SQL file."""
         with open(file_path, "r", encoding="utf-8") as file:
-            raw_content = file.read()
-            # Clean up SQL content
-            lines = []
-            for line in raw_content.split("\n"):
-                line = line.strip()
-                if line and not line.startswith("--"):
-                    lines.append(line)
-            sql = " ".join(lines)
-            return cls(sql)
+            return cls(file.read())
 
     async def run(self, bump: bool = True) -> None:
-        """Run the migration."""
-        try:
-            async with db_connection() as connection:
-                await connection.query(self.sql)
-
-            if bump:
-                await bump_version()
-            else:
-                await lower_version()
-
-        except Exception as e:
-            logger.error(f"Migration failed: {str(e)}")
-            raise
+        """No longer used; kept for interface compatibility."""
+        pass
 
 
 class AsyncMigrationRunner:
-    """
-    Handles running multiple migrations in sequence.
-    """
+    """Backwards-compatible no-op runner."""
 
     def __init__(
         self,
         up_migrations: List[AsyncMigration],
         down_migrations: List[AsyncMigration],
     ) -> None:
-        """Initialize runner with migration lists."""
         self.up_migrations = up_migrations
         self.down_migrations = down_migrations
 
     async def run_all(self) -> None:
-        """Run all pending up migrations."""
-        current_version = await get_latest_version()
-
-        for i in range(current_version, len(self.up_migrations)):
-            logger.info(f"Running migration {i + 1}")
-            await self.up_migrations[i].run(bump=True)
+        pass
 
     async def run_one_up(self) -> None:
-        """Run one up migration."""
-        current_version = await get_latest_version()
-
-        if current_version < len(self.up_migrations):
-            logger.info(f"Running migration {current_version + 1}")
-            await self.up_migrations[current_version].run(bump=True)
+        pass
 
     async def run_one_down(self) -> None:
-        """Run one down migration."""
-        current_version = await get_latest_version()
-
-        if current_version > 0:
-            logger.info(f"Rolling back migration {current_version}")
-            await self.down_migrations[current_version - 1].run(bump=False)
+        pass
 
 
 class AsyncMigrationManager:
-    """
-    Main migration manager with async support.
+    """Async migration manager that runs Alembic ``upgrade head``.
+
+    The public methods mirror the old SurrealDB manager so existing callers
+    (notably ``api/main.py``) continue to work.
     """
 
     def __init__(self):
-        """Initialize migration manager."""
-        self.up_migrations = [
-            AsyncMigration.from_file("sunrise_note/database/migrations/1.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/2.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/3.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/4.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/5.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/6.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/7.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/8.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/9.surrealql"),
-            AsyncMigration.from_file("sunrise_note/database/migrations/10.surrealql"),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/11.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/12.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/13.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/14.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/15.surrealql"
-            ),
-        ]
-        self.down_migrations = [
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/1_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/2_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/3_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/4_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/5_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/6_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/7_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/8_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/9_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/10_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/11_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/12_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/13_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/14_down.surrealql"
-            ),
-            AsyncMigration.from_file(
-                "sunrise_note/database/migrations/15_down.surrealql"
-            ),
-        ]
+        self.up_migrations: List[AsyncMigration] = []
+        self.down_migrations: List[AsyncMigration] = []
         self.runner = AsyncMigrationRunner(
             up_migrations=self.up_migrations,
             down_migrations=self.down_migrations,
         )
 
     async def get_current_version(self) -> int:
-        """Get current database version."""
-        return await get_latest_version()
+        """Return the current Alembic revision, or 0 if the DB is empty."""
+        config = _get_alembic_config()
+        try:
+            return await asyncio.to_thread(command.current, config)
+        except Exception as e:
+            logger.debug(f"Could not determine current migration version: {e}")
+            return 0
 
     async def needs_migration(self) -> bool:
-        """Check if migration is needed."""
-        current_version = await self.get_current_version()
-        return current_version < len(self.up_migrations)
+        """Always invoke Alembic; ``upgrade head`` is idempotent."""
+        return True
 
     async def run_migration_up(self):
-        """Run all pending migrations."""
-        current_version = await self.get_current_version()
-        logger.info(f"Current version before migration: {current_version}")
-
-        if await self.needs_migration():
-            try:
-                await self.runner.run_all()
-                new_version = await self.get_current_version()
-                logger.info(f"Migration successful. New version: {new_version}")
-            except Exception as e:
-                logger.error(f"Migration failed: {str(e)}")
-                raise
-        else:
-            logger.info("Database is already at the latest version")
+        """Run all pending Alembic migrations."""
+        config = _get_alembic_config()
+        logger.info("Running Alembic migrations (upgrade head)...")
+        try:
+            await asyncio.to_thread(command.upgrade, config, "head")
+            logger.info("Alembic migrations completed successfully")
+        except Exception as e:
+            logger.error(f"Migration failed: {e}")
+            raise
 
 
-# Database version management functions
+# Backwards-compatible no-ops for version tracking functions.
 async def get_latest_version() -> int:
-    """Get the latest version from the migrations table."""
-    try:
-        versions = await get_all_versions()
-        if not versions:
-            return 0
-        return max(version["version"] for version in versions)
-    except Exception:
-        # If migrations table doesn't exist, we're at version 0
-        return 0
+    return 0
 
 
 async def get_all_versions() -> List[dict]:
-    """Get all versions from the migrations table."""
-    try:
-        result = await repo_query("SELECT * FROM _sbl_migrations ORDER BY version;")
-        return result
-    except Exception:
-        # If table doesn't exist, return empty list
-        return []
+    return []
 
 
 async def bump_version() -> None:
-    """Bump the version by adding a new entry to migrations table."""
-    current_version = await get_latest_version()
-    new_version = current_version + 1
-
-    await repo_query(
-        "CREATE type::thing('_sbl_migrations', $version) SET version = $version, applied_at = time::now();",
-        {"version": new_version},
-    )
+    pass
 
 
 async def lower_version() -> None:
-    """Lower the version by removing the latest entry from migrations table."""
-    current_version = await get_latest_version()
-    if current_version > 0:
-        await repo_query(
-            "DELETE type::thing('_sbl_migrations', $version);",
-            {"version": current_version},
-        )
+    pass

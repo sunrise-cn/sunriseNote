@@ -1,194 +1,401 @@
+"""PostgreSQL repository layer for Sunrise Note.
+
+This module replaces the previous SurrealDB ``AsyncSurreal`` gateway with an
+async SQLAlchemy 2.0 / asyncpg backend. The public function signatures are kept
+as close as possible to the old ones so that callers can be migrated
+incrementally.
+
+Old SurrealDB-specific helpers ``parse_record_ids`` / ``ensure_record_id`` are
+kept as thin compatibility shims; new code should treat IDs as plain UUID
+strings.
+"""
+
 import os
+import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, TypeVar, Union
+from typing import Any, Dict, List, Optional, Union
 
+import sqlalchemy as sa
 from loguru import logger
-from surrealdb import AsyncSurreal, RecordID  # type: ignore
+from sqlalchemy import text
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import pool
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase
 
-T = TypeVar("T", Dict[str, Any], List[Dict[str, Any]])
-
-
-def get_database_url():
-    """Get database URL with backward compatibility"""
-    surreal_url = os.getenv("SURREAL_URL")
-    if surreal_url:
-        return surreal_url
-
-    # Fallback to old format - WebSocket URL format
-    address = os.getenv("SURREAL_ADDRESS", "localhost")
-    port = os.getenv("SURREAL_PORT", "8000")
-    return f"ws://{address}/rpc:{port}"
+from sunrise_note.database.models import Base, get_model_by_table_name
 
 
-def get_database_password():
-    """Get password with backward compatibility"""
-    return os.getenv("SURREAL_PASSWORD") or os.getenv("SURREAL_PASS")
+def get_database_url() -> str:
+    """Resolve PostgreSQL DSN from environment."""
+    url = os.getenv("POSTGRES_URL")
+    if url:
+        return url
+
+    host = os.getenv("POSTGRES_HOST", "localhost")
+    port = os.getenv("POSTGRES_PORT", "5432")
+    user = os.getenv("POSTGRES_USER", "sunrise")
+    password = os.getenv("POSTGRES_PASSWORD", "sunrise")
+    db = os.getenv("POSTGRES_DB", "sunrise_note")
+    return f"postgresql+asyncpg://{user}:{password}@{host}:{port}/{db}"
 
 
-def parse_record_ids(obj: Any) -> Any:
-    """Recursively parse and convert RecordIDs into strings."""
-    if isinstance(obj, dict):
-        return {k: parse_record_ids(v) for k, v in obj.items()}
-    elif isinstance(obj, list):
-        return [parse_record_ids(item) for item in obj]
-    elif isinstance(obj, RecordID):
-        return str(obj)
-    return obj
+# Lazy async engine and session factory.
+_engine = None
+_session_maker = None
 
 
-def ensure_record_id(value: Union[str, RecordID]) -> RecordID:
-    """Ensure a value is a RecordID."""
-    if isinstance(value, RecordID):
-        return value
-    return RecordID.parse(value)
+def _get_engine():
+    global _engine
+    if _engine is None:
+        _engine = create_async_engine(
+            get_database_url(),
+            echo=os.getenv("SQLALCHEMY_ECHO", "false").lower() == "true",
+            future=True,
+            poolclass=pool.NullPool,
+        )
+    return _engine
+
+
+def _get_session_maker():
+    global _session_maker
+    if _session_maker is None:
+        _session_maker = async_sessionmaker(
+            bind=_get_engine(),
+            class_=AsyncSession,
+            expire_on_commit=False,
+        )
+    return _session_maker
+
+
+@asynccontextmanager
+async def db_session():
+    """Async context manager yielding an :class:`AsyncSession`."""
+    session = _get_session_maker()()
+    try:
+        yield session
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        raise
+    finally:
+        await session.close()
 
 
 @asynccontextmanager
 async def db_connection():
-    db = AsyncSurreal(get_database_url())
-    await db.signin(
-        {
-            "username": os.environ.get("SURREAL_USER"),
-            "password": get_database_password(),
-        }
-    )
-    await db.use(
-        os.environ.get("SURREAL_NAMESPACE"), os.environ.get("SURREAL_DATABASE")
-    )
-    try:
-        yield db
-    finally:
-        await db.close()
+    """Backward-compatible alias that yields an :class:`AsyncSession`."""
+    async with db_session() as session:
+        yield session
+
+
+def _coerce_uuid(value: Any) -> Any:
+    """Convert UUID-like strings (with optional table prefix) to :class:`uuid.UUID`."""
+    if isinstance(value, str):
+        raw = _strip_table_prefix(value)
+        try:
+            return uuid.UUID(raw)
+        except ValueError:
+            return value
+    return value
+
+
+def _normalize_id(value: Any) -> Optional[uuid.UUID]:
+    """Return a UUID from a plain UUID string or an old ``table:uuid`` string."""
+    if value is None:
+        return None
+    if isinstance(value, uuid.UUID):
+        return value
+    if isinstance(value, str):
+        if ":" in value:
+            value = value.split(":", 1)[1]
+        try:
+            return uuid.UUID(value)
+        except ValueError:
+            return None
+    return None
+
+
+def _strip_table_prefix(value: str) -> str:
+    """Return the ID portion of an old ``table:id`` string."""
+    if isinstance(value, str) and ":" in value:
+        return value.split(":", 1)[1]
+    return value
+
+
+def _model_to_dict(instance: Any) -> Dict[str, Any]:
+    """Convert a SQLAlchemy model instance to a plain dict with UUIDs as strings."""
+    result: Dict[str, Any] = {}
+    for column in sa.inspect(instance.__class__).columns:
+        val = getattr(instance, column.key)
+        if isinstance(val, uuid.UUID):
+            val = str(val)
+        result[column.key] = val
+    return result
+
+
+def _serialize_value(value: Any) -> Any:
+    """Recursively make values JSON-friendly (UUIDs -> strings)."""
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, dict):
+        return {k: _serialize_value(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_serialize_value(v) for v in value]
+    return value
+
+
+def parse_record_ids(obj: Any) -> Any:
+    """Backward-compatible shim: serialize UUIDs found in nested structures."""
+    return _serialize_value(obj)
+
+
+def ensure_record_id(value: Union[str, uuid.UUID, Any]) -> Any:
+    """Backward-compatible shim: normalize DB record IDs to UUID strings.
+
+    IDs that belong to a known SQLAlchemy table (e.g. ``source:<uuid>``) are
+    stripped to the UUID portion. IDs for non-DB tables (e.g. ``command:<id>``)
+    are returned unchanged so that callers like ``source.command`` keep the
+    original identifier.
+    """
+    if isinstance(value, uuid.UUID):
+        return str(value)
+    if isinstance(value, str) and ":" in value:
+        prefix, rest = value.split(":", 1)
+        if get_model_by_table_name(prefix) is not None:
+            return rest
+        return value
+    return value
 
 
 async def repo_query(
     query_str: str, vars: Optional[Dict[str, Any]] = None
 ) -> List[Dict[str, Any]]:
-    """Execute a SurrealQL query and return the results"""
+    """Execute a raw SQL query and return a list of row dicts."""
+    vars = vars or {}
+    # Normalize any UUID-like strings in parameters.
+    bound = {k: _coerce_uuid(v) for k, v in vars.items()}
 
-    async with db_connection() as connection:
-        try:
-            result = parse_record_ids(await connection.query(query_str, vars))
-            if isinstance(result, str):
-                raise RuntimeError(result)
-            return result
-        except RuntimeError as e:
-            # RuntimeError is raised for retriable transaction conflicts - log at debug to avoid noise
-            logger.debug(str(e))
-            raise
-        except Exception as e:
-            logger.exception(e)
-            raise
+    async with _get_engine().connect() as conn:
+        result = await conn.execute(text(query_str), bound)
+        rows = result.mappings().all()
+    return parse_record_ids([dict(row) for row in rows])
 
 
 async def repo_create(table: str, data: Dict[str, Any]) -> Dict[str, Any]:
-    """Create a new record in the specified table"""
-    # Remove 'id' attribute if it exists in data
+    """Create a new record in ``table`` and return the created row."""
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+
+    data = dict(data)
     data.pop("id", None)
-    data["created"] = datetime.now(timezone.utc)
-    data["updated"] = datetime.now(timezone.utc)
-    try:
-        async with db_connection() as connection:
-            result = parse_record_ids(await connection.insert(table, data))
-            # SurrealDB may return a string error message instead of the expected record
-            if isinstance(result, str):
-                raise RuntimeError(result)
-            return result
-    except RuntimeError as e:
-        logger.error(str(e))
-        raise
-    except Exception as e:
-        logger.exception(e)
-        raise RuntimeError("Failed to create record")
+    data["created"] = data.get("created", datetime.now(timezone.utc))
+    data["updated"] = data.get("updated", datetime.now(timezone.utc))
 
+    # Normalize UUID columns (including old table-prefixed record ids).
+    for key, value in list(data.items()):
+        col = getattr(model, key, None)
+        if col is not None:
+            col_type = getattr(col, "type", None)
+            if isinstance(col_type, sa.UUID):
+                data[key] = _coerce_uuid(value)
 
-async def repo_relate(
-    source: str, relationship: str, target: str, data: Optional[Dict[str, Any]] = None
-) -> List[Dict[str, Any]]:
-    """Create a relationship between two records with optional data"""
-    if data is None:
-        data = {}
-    query = f"RELATE {source}->{relationship}->{target} CONTENT $data;"
-    # logger.debug(f"Relate query: {query}")
-
-    return await repo_query(
-        query,
-        {
-            "data": data,
-        },
-    )
-
-
-async def repo_upsert(
-    table: str, id: Optional[str], data: Dict[str, Any], add_timestamp: bool = False
-) -> List[Dict[str, Any]]:
-    """Create or update a record in the specified table"""
-    data.pop("id", None)
-    if add_timestamp:
-        data["updated"] = datetime.now(timezone.utc)
-    query = f"UPSERT {id if id else table} MERGE $data;"
-    return await repo_query(query, {"data": data})
-
-
-async def repo_update(
-    table: str, id: str, data: Dict[str, Any]
-) -> List[Dict[str, Any]]:
-    """Update an existing record by table and id"""
-    # If id already contains the table name, use it as is
-    try:
-        if isinstance(id, RecordID) or (":" in id and id.startswith(f"{table}:")):
-            record_id = id
-        else:
-            record_id = f"{table}:{id}"
-        data.pop("id", None)
-        if "created" in data and isinstance(data["created"], str):
-            data["created"] = datetime.fromisoformat(data["created"])
-        data["updated"] = datetime.now(timezone.utc)
-        query = f"UPDATE {record_id} MERGE $data;"
-        # logger.debug(f"Update query: {query}")
-        result = await repo_query(query, {"data": data})
-        # if isinstance(result, list):
-        #     return [_return_data(item) for item in result]
-        return parse_record_ids(result)
-    except Exception as e:
-        raise RuntimeError(f"Failed to update record: {str(e)}")
-
-
-async def repo_delete(record_id: Union[str, RecordID]):
-    """Delete a record by record id"""
-
-    try:
-        async with db_connection() as connection:
-            return await connection.delete(ensure_record_id(record_id))
-    except Exception as e:
-        logger.exception(e)
-        raise RuntimeError(f"Failed to delete record: {str(e)}")
+    table_obj = model.__table__
+    stmt = sa.insert(table_obj).values(data).returning(*table_obj.columns)
+    async with _get_engine().begin() as conn:
+        result = await conn.execute(stmt)
+        row = result.mappings().one()
+    return parse_record_ids(dict(row))
 
 
 async def repo_insert(
     table: str, data: List[Dict[str, Any]], ignore_duplicates: bool = False
 ) -> List[Dict[str, Any]]:
-    """Create a new record in the specified table"""
-    try:
-        async with db_connection() as connection:
-            result = parse_record_ids(await connection.insert(table, data))
-            # SurrealDB may return a string error message instead of the expected records
-            if isinstance(result, str):
-                raise RuntimeError(result)
-            return result
-    except RuntimeError as e:
-        if ignore_duplicates and "already contains" in str(e):
+    """Bulk insert records into ``table``."""
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+    if not data:
+        return []
+
+    table_obj = model.__table__
+    now = datetime.now(timezone.utc)
+    rows = []
+    for item in data:
+        row = dict(item)
+        row.pop("id", None)
+        row.setdefault("created", now)
+        row.setdefault("updated", now)
+        rows.append(row)
+
+    stmt = insert(table_obj).values(rows)
+    if ignore_duplicates:
+        stmt = stmt.on_conflict_do_nothing()
+
+    async with _get_engine().begin() as conn:
+        result = await conn.execute(stmt)
+        if ignore_duplicates:
             return []
-        # Log transaction conflicts at debug level (they are expected during concurrent operations)
-        error_str = str(e).lower()
-        if "transaction" in error_str or "conflict" in error_str:
-            logger.debug(str(e))
-        else:
-            logger.error(str(e))
-        raise
-    except Exception as e:
-        if ignore_duplicates and "already contains" in str(e):
-            return []
-        logger.exception(e)
-        raise RuntimeError("Failed to create record")
+        # For returning bulk rows we re-query; returning support varies.
+        return []
+
+
+async def repo_upsert(
+    table: str, id: Optional[str], data: Dict[str, Any], add_timestamp: bool = False
+) -> List[Dict[str, Any]]:
+    """Insert or update a record by id."""
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+
+    data = dict(data)
+    data.pop("id", None)
+    if add_timestamp:
+        data["updated"] = datetime.now(timezone.utc)
+
+    table_obj = model.__table__
+    pk_col = next(iter(table_obj.primary_key.columns))
+
+    if id is None:
+        created = await repo_create(table, data)
+        return [created]
+
+    record_uuid = _normalize_id(id)
+    if record_uuid is None:
+        raise RuntimeError(f"Invalid id for upsert: {id}")
+
+    data[pk_col.name] = record_uuid
+    stmt = (
+        insert(table_obj)
+        .values(data)
+        .on_conflict_do_update(index_elements=[pk_col.name], set_=data)
+    )
+
+    async with _get_engine().begin() as conn:
+        await conn.execute(stmt)
+
+    return await repo_query(
+        f"SELECT * FROM {table_obj.name} WHERE {pk_col.name} = :id",
+        {"id": record_uuid},
+    )
+
+
+async def repo_update(table: str, id: str, data: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Update an existing record by table and id."""
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+
+    record_uuid = _normalize_id(id)
+    if record_uuid is None:
+        raise RuntimeError(f"Invalid id for update: {id}")
+
+    data = dict(data)
+    data.pop("id", None)
+    if "created" in data and isinstance(data["created"], str):
+        data["created"] = datetime.fromisoformat(data["created"].replace("Z", "+00:00"))
+    data["updated"] = datetime.now(timezone.utc)
+
+    table_obj = model.__table__
+    pk_col = next(iter(table_obj.primary_key.columns))
+
+    stmt = sa.update(table_obj).where(pk_col == record_uuid).values(data)
+    async with _get_engine().begin() as conn:
+        result = await conn.execute(stmt)
+        if result.rowcount == 0:
+            raise RuntimeError(f"Record {id} not found in {table}")
+
+    return await repo_query(
+        f"SELECT * FROM {table_obj.name} WHERE {pk_col.name} = :id",
+        {"id": record_uuid},
+    )
+
+
+async def repo_delete(record_id: Union[str, uuid.UUID]) -> bool:
+    """Delete a record by id (optionally with an old ``table:id`` prefix)."""
+    if isinstance(record_id, str) and ":" in record_id:
+        table, _, id_part = record_id.partition(":")
+    else:
+        raise RuntimeError(
+            "repo_delete requires a table-prefixed id (e.g. 'source:<uuid>') "
+            "or use repo_delete_by_table(table, id)"
+        )
+
+    record_uuid = _normalize_id(record_id)
+    if record_uuid is None:
+        raise RuntimeError(f"Invalid id for delete: {record_id}")
+
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+
+    table_obj = model.__table__
+    pk_col = next(iter(table_obj.primary_key.columns))
+
+    stmt = sa.delete(table_obj).where(pk_col == record_uuid)
+    async with _get_engine().begin() as conn:
+        result = await conn.execute(stmt)
+        return result.rowcount > 0
+
+
+async def repo_delete_by_table(table: str, id: Union[str, uuid.UUID]) -> bool:
+    """Delete a record by explicit table and id."""
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown table: {table}")
+
+    record_uuid = _normalize_id(id)
+    if record_uuid is None:
+        raise RuntimeError(f"Invalid id for delete: {id}")
+
+    table_obj = model.__table__
+    pk_col = next(iter(table_obj.primary_key.columns))
+
+    stmt = sa.delete(table_obj).where(pk_col == record_uuid)
+    async with _get_engine().begin() as conn:
+        result = await conn.execute(stmt)
+        return result.rowcount > 0
+
+
+_RELATIONSHIP_MAP = {
+    "reference": ("reference", "source_id", "notebook_id"),
+    "artifact": ("artifact", "note_id", "notebook_id"),
+    "refers_to": ("refers_to", "chat_session_id", "target_id"),
+}
+
+
+async def repo_relate(
+    source: str, relationship: str, target: str, data: Optional[Dict[str, Any]] = None
+) -> List[Dict[str, Any]]:
+    """Create a graph relationship mapped to a junction table."""
+    if relationship not in _RELATIONSHIP_MAP:
+        raise RuntimeError(f"Unsupported relationship: {relationship}")
+
+    table, source_col, target_col = _RELATIONSHIP_MAP[relationship]
+    source_uuid = _normalize_id(source)
+    target_uuid = _normalize_id(target)
+    if source_uuid is None or target_uuid is None:
+        raise RuntimeError(f"Invalid source/target ids: {source} -> {target}")
+
+    model = get_model_by_table_name(table)
+    if model is None:
+        raise RuntimeError(f"Unknown relationship table: {table}")
+
+    table_obj = model.__table__
+    values: Dict[str, Any] = {
+        source_col: source_uuid,
+        target_col: target_uuid,
+    }
+    if data:
+        values.update(data)
+
+    stmt = insert(table_obj).values(values).on_conflict_do_nothing()
+    async with _get_engine().begin() as conn:
+        await conn.execute(stmt)
+
+    return await repo_query(
+        f"SELECT * FROM {table} WHERE {source_col} = :source_id AND {target_col} = :target_id",
+        {"source_id": source_uuid, "target_id": target_uuid},
+    )

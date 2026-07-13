@@ -98,6 +98,7 @@ class Notebook(Base):
         primaryjoin="Notebook.id == RefersTo.notebook_id",
         secondaryjoin="ChatSession.id == RefersTo.chat_session_id",
         back_populates="notebooks",
+        overlaps="chat_sessions",
     )
 
 
@@ -132,6 +133,7 @@ class Source(Base):
         primaryjoin="Source.id == RefersTo.source_id",
         secondaryjoin="ChatSession.id == RefersTo.chat_session_id",
         back_populates="sources",
+        overlaps="chat_sessions",
     )
     embeddings: Mapped[list["SourceEmbedding"]] = relationship(
         back_populates="source",
@@ -295,10 +297,12 @@ class ChatSession(Base):
     notebooks: Mapped[list["Notebook"]] = relationship(
         secondary="refers_to",
         back_populates="chat_sessions",
+        overlaps="chat_sessions",
     )
     sources: Mapped[list["Source"]] = relationship(
         secondary="refers_to",
         back_populates="chat_sessions",
+        overlaps="chat_sessions,notebooks",
     )
 
 

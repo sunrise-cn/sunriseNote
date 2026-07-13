@@ -1,15 +1,14 @@
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     ports:
-      - "8000:8000"
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    pull_policy: always
-    user: root
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
   sunrise_note:
     build:
@@ -21,7 +20,7 @@ services:
     env_file:
       - ./docker.env
     depends_on:
-      - surrealdb
+      - postgres
     volumes:
       - ./notebook_data:/app/data
     restart: always

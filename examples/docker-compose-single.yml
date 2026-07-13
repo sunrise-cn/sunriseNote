@@ -11,7 +11,12 @@ services:
       - ./docker.env
     environment:
       # Override for single-container mode: SurrealDB runs on localhost inside the same container
-      - SURREAL_URL=ws://localhost:8000/rpc
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     volumes:
       - ./notebook_data:/app/data          # Application data
       - ./surreal_single_data:/mydata      # SurrealDB data

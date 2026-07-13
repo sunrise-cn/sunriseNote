@@ -1,16 +1,15 @@
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    user: root  # Required for bind mounts on Linux
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      POSTGRES_USER: sunrise
+      POSTGRES_PASSWORD: sunrise
+      POSTGRES_DB: sunrise_note
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
-    pull_policy: never
 
   sunrise_note:
     build:
@@ -27,14 +26,15 @@ services:
       # later will make existing stored API keys unreadable.
       - SUNRISE_NOTE_ENCRYPTION_KEY=sunrise-note-local-dev-key
 
-      # Database connection (default values - no need to change)
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      # Database connection (PostgreSQL + pgvector)
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     volumes:
       - ./notebook_data:/app/data # 上传文件、SQLite checkpoints
     depends_on:
-      - surrealdb
+      - postgres
     restart: always

@@ -22,19 +22,17 @@
 # - STT setup: https://github.com/sunrise-cn/sunriseNote/blob/main/docs/5-CONFIGURATION/local-stt.md
 
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    user: root
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
-    pull_policy: always
-
   speaches:
     image: ghcr.io/speaches-ai/speaches:latest-cpu
     container_name: speaches
@@ -56,15 +54,16 @@ services:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 
       # Database connection
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     volumes:
       - ./notebook_data:/app/data
     depends_on:
-      - surrealdb
+      - postgres
       - speaches
     restart: always
     pull_policy: always

@@ -4,7 +4,7 @@
 # - Ollama: Local LLM and embeddings (mistral, llama, nomic-embed, etc.)
 # - Speaches: Local TTS (text-to-speech) and STT (speech-to-text)
 # - Sunrise Note: Your research assistant
-# - SurrealDB: Local database
+# - PostgreSQL + pgvector: Local database
 #
 # Perfect for:
 # - Complete privacy (nothing leaves your machine)
@@ -26,19 +26,17 @@
 # - STT setup: https://github.com/sunrise-cn/sunriseNote/blob/main/docs/5-CONFIGURATION/local-stt.md
 
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    user: root
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
-    pull_policy: always
-
   ollama:
     image: ollama/ollama:latest
     ports:
@@ -77,18 +75,19 @@ services:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 
       # Database connection
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
 
       # Ollama connection (optional, can also configure via UI)
       - OLLAMA_BASE_URL=http://ollama:11434
     volumes:
       - ./notebook_data:/app/data
     depends_on:
-      - surrealdb
+      - postgres
       - ollama
       - speaches
     restart: always

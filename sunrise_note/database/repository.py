@@ -158,6 +158,27 @@ def _model_to_dict(instance: Any) -> Dict[str, Any]:
     return result
 
 
+def _is_vector(value: Any) -> bool:
+    """Return True if value looks like an embedding vector (list of floats)."""
+    if not isinstance(value, list) or not value:
+        return False
+    return all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in value)
+
+
+def _coerce_vector(value: Any) -> Any:
+    """Convert a Python list-of-floats to a pgvector literal string.
+
+    Raw SQL text() statements do not carry SQLAlchemy type information, so
+    asyncpg receives a Python list and fails because the column expects a
+    vector (or text representation of one).  Converting to the pgvector text
+    format ``[a,b,c]`` lets raw UPDATE/INSERT statements work for the vector
+    columns used by notes and insights.
+    """
+    if _is_vector(value):
+        return "[" + ",".join(str(float(v)) for v in value) + "]"
+    return value
+
+
 def _serialize_value(value: Any) -> Any:
     """Recursively make values JSON-friendly (UUIDs -> strings)."""
     if isinstance(value, uuid.UUID):
@@ -199,14 +220,20 @@ async def repo_query(
 ) -> List[Dict[str, Any]]:
     """Execute a raw SQL query and return a list of row dicts."""
     vars = vars or {}
-    # Normalize any UUID-like strings in parameters.
-    bound = {k: _coerce_uuid(v) for k, v in vars.items()}
+    # Normalize any UUID-like strings in parameters and convert vector lists to
+    # the pgvector text representation so raw SQL statements work with vector
+    # columns (e.g. UPDATE note SET embedding = :embedding).
+    bound = {k: _coerce_vector(_coerce_uuid(v)) for k, v in vars.items()}
 
     async with _get_engine().connect() as conn:
         result = await conn.execute(text(query_str), bound)
         if result.returns_rows:
             rows = result.mappings().all()
         else:
+            # DML statements (UPDATE/DELETE/INSERT) used through this helper
+            # must be committed; otherwise the transaction rolls back when the
+            # connection is returned to the pool.
+            await conn.commit()
             rows = []
     return parse_record_ids([dict(row) for row in rows])
 

@@ -13,7 +13,7 @@ from pydantic import (
 from sunrise_note.database.repository import (
     ensure_record_id,
     repo_create,
-    repo_delete,
+    repo_delete_by_table,
     repo_query,
     repo_relate,
     repo_update,
@@ -28,6 +28,49 @@ from sunrise_note.exceptions import (
 T = TypeVar("T", bound="ObjectModel")
 
 
+def _validate_order_by(order_by: str) -> str:
+    """Validate ORDER BY clauses to prevent SQL injection."""
+    import re
+
+    allowed_field_pattern = re.compile(r"^[a-z_][a-z0-9_]*$")
+    allowed_directions = {"asc", "desc"}
+
+    clauses = [c.strip() for c in order_by.split(",")]
+    validated_clauses = []
+    for clause in clauses:
+        parts = clause.strip().split()
+        if len(parts) == 1:
+            if not allowed_field_pattern.match(parts[0].lower()):
+                raise InvalidInputError(f"Invalid order_by field: '{parts[0]}'")
+            validated_clauses.append(parts[0].lower())
+        elif len(parts) == 2:
+            if (
+                not allowed_field_pattern.match(parts[0].lower())
+                or parts[1].lower() not in allowed_directions
+            ):
+                raise InvalidInputError(f"Invalid order_by clause: '{clause.strip()}'")
+            validated_clauses.append(f"{parts[0].lower()} {parts[1].lower()}")
+        else:
+            raise InvalidInputError(f"Invalid order_by clause: '{clause.strip()}'")
+    return ", ".join(validated_clauses)
+
+
+def _normalize_model_id(id_value: Any, expected_table: str) -> str:
+    """Return a plain UUID string ID, raising on empty/invalid input."""
+    if not id_value:
+        raise InvalidInputError("ID cannot be empty")
+    if isinstance(id_value, str):
+        if ":" in id_value:
+            table, _, rest = id_value.partition(":")
+            if table != expected_table:
+                raise InvalidInputError(
+                    f"ID table prefix '{table}' does not match expected '{expected_table}'"
+                )
+            return rest
+        return id_value
+    raise InvalidInputError(f"Unsupported ID type: {type(id_value)}")
+
+
 class ObjectModel(BaseModel):
     id: Optional[str] = None
     table_name: ClassVar[str] = ""
@@ -38,61 +81,20 @@ class ObjectModel(BaseModel):
     @classmethod
     async def get_all(cls: Type[T], order_by=None) -> List[T]:
         try:
-            # If called from a specific subclass, use its table_name
-            if cls.table_name:
-                target_class = cls
-                table_name = cls.table_name
-            else:
-                # This path is taken if called directly from ObjectModel
+            if not cls.table_name:
                 raise InvalidInputError(
                     "get_all() must be called from a specific model class"
                 )
+            query = f"SELECT * FROM {cls.table_name}"
             if order_by:
-                # Validate order_by to prevent SurrealQL injection
-                # Supports: "field", "field direction", "field1 direction, field2 direction"
-                import re
-
-                allowed_field_pattern = re.compile(r"^[a-z_][a-z0-9_]*$")
-                allowed_directions = {"asc", "desc"}
-
-                clauses = [c.strip() for c in order_by.split(",")]
-                validated_clauses = []
-                for clause in clauses:
-                    parts = clause.strip().split()
-                    if len(parts) == 1:
-                        if not allowed_field_pattern.match(parts[0].lower()):
-                            raise InvalidInputError(
-                                f"Invalid order_by field: '{parts[0]}'"
-                            )
-                        validated_clauses.append(parts[0].lower())
-                    elif len(parts) == 2:
-                        if not allowed_field_pattern.match(
-                            parts[0].lower()
-                        ) or parts[1].lower() not in allowed_directions:
-                            raise InvalidInputError(
-                                f"Invalid order_by clause: '{clause.strip()}'"
-                            )
-                        validated_clauses.append(
-                            f"{parts[0].lower()} {parts[1].lower()}"
-                        )
-                    else:
-                        raise InvalidInputError(
-                            f"Invalid order_by clause: '{clause.strip()}'"
-                        )
-
-                validated_order_by = ", ".join(validated_clauses)
-                query = f"SELECT * FROM {table_name} ORDER BY {validated_order_by}"
-            else:
-                query = f"SELECT * FROM {table_name}"
-
+                query += f" ORDER BY {_validate_order_by(order_by)}"
             result = await repo_query(query)
-            objects = []
+            objects: List[T] = []
             for obj in result:
                 try:
-                    objects.append(target_class(**obj))
+                    objects.append(cls(**obj))
                 except Exception as e:
                     logger.critical(f"Error creating object: {str(e)}")
-
             return objects
         except Exception as e:
             logger.error(f"Error fetching all {cls.table_name}: {str(e)}")
@@ -104,24 +106,25 @@ class ObjectModel(BaseModel):
         if not id:
             raise InvalidInputError("ID cannot be empty")
         try:
-            # Get the table name from the ID (everything before the first colon)
-            table_name = id.split(":")[0] if ":" in id else id
-
-            # If we're calling from a specific subclass and IDs match, use that class
-            if cls.table_name and cls.table_name == table_name:
-                target_class: Type[T] = cls
-            else:
-                # Otherwise, find the appropriate subclass based on table_name
+            table_name = cls.table_name
+            if not table_name:
+                # Fall back to prefix parsing for polymorphic lookups.
+                table_name = id.split(":", 1)[0] if ":" in id else id
                 found_class = cls._get_class_by_table_name(table_name)
                 if not found_class:
                     raise InvalidInputError(f"No class found for table {table_name}")
-                target_class = cast(Type[T], found_class)
+                cls = cast(Type[T], found_class)
 
-            result = await repo_query("SELECT * FROM $id", {"id": ensure_record_id(id)})
+            record_id = _normalize_model_id(id, table_name)
+            result = await repo_query(
+                f"SELECT * FROM {table_name} WHERE id = :id",
+                {"id": record_id},
+            )
             if result:
-                return target_class(**result[0])
-            else:
-                raise NotFoundError(f"{table_name} with id {id} not found")
+                return cls(**result[0])
+            raise NotFoundError(f"{table_name} with id {id} not found")
+        except NotFoundError:
+            raise
         except Exception as e:
             logger.error(f"Error fetching object with id {id}: {str(e)}")
             logger.exception(e)
@@ -144,34 +147,21 @@ class ObjectModel(BaseModel):
         return None
 
     async def save(self) -> None:
-        """
-        Save the model to the database.
-
-        Note: Embedding is no longer generated inline. Subclasses that need
-        embedding should override save() to submit the appropriate embed_*
-        command after calling super().save().
-        """
+        """Save the model to the database."""
         try:
             self.model_validate(self.model_dump(), strict=True)
             data = self._prepare_save_data()
-            data["updated"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
             repo_result: Union[List[Dict[str, Any]], Dict[str, Any]]
             if self.id is None:
-                data["created"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+                data.pop("id", None)
                 repo_result = await repo_create(self.__class__.table_name, data)
             else:
-                data["created"] = (
-                    self.created.strftime("%Y-%m-%d %H:%M:%S")
-                    if isinstance(self.created, datetime)
-                    else self.created
-                )
+                data.pop("id", None)
                 logger.debug(f"Updating record with id {self.id}")
                 repo_result = await repo_update(
                     self.__class__.table_name, self.id, data
                 )
-            # Update the current instance with the result
-            # repo_result is a list of dictionaries
             result_list: List[Dict[str, Any]] = (
                 repo_result if isinstance(repo_result, list) else [repo_result]
             )
@@ -181,12 +171,10 @@ class ObjectModel(BaseModel):
                         setattr(self, key, type(getattr(self, key))(**value))
                     else:
                         setattr(self, key, value)
-
         except ValidationError as e:
             logger.error(f"Validation failed: {e}")
             raise
         except RuntimeError:
-            # Transaction conflicts should propagate for retry
             raise
         except Exception as e:
             logger.error(f"Error saving record: {e}")
@@ -205,7 +193,9 @@ class ObjectModel(BaseModel):
             raise InvalidInputError("Cannot delete object without an ID")
         try:
             logger.debug(f"Deleting record with id {self.id}")
-            return await repo_delete(self.id)
+            return await repo_delete_by_table(
+                self.__class__.table_name, self.id
+            )
         except Exception as e:
             logger.error(
                 f"Error deleting {self.__class__.table_name} with id {self.id}: {str(e)}"
@@ -215,13 +205,14 @@ class ObjectModel(BaseModel):
             )
 
     async def relate(
-        self, relationship: str, target_id: str, data: Optional[Dict] = {}
+        self, relationship: str, target_id: str, data: Optional[Dict] = None
     ) -> Any:
         if not relationship or not target_id or not self.id:
             raise InvalidInputError("Relationship and target ID must be provided")
         try:
+            source_id = f"{self.__class__.table_name}:{self.id}"
             return await repo_relate(
-                source=self.id, relationship=relationship, target=target_id, data=data
+                source=source_id, relationship=relationship, target=target_id, data=data
             )
         except Exception as e:
             logger.error(f"Error creating relationship: {str(e)}")
@@ -246,62 +237,54 @@ class RecordModel(BaseModel):
     )
 
     record_id: ClassVar[str]
-    auto_save: ClassVar[bool] = (
-        False  # Default to False, can be overridden in subclasses
-    )
-    _instances: ClassVar[Dict[str, "RecordModel"]] = {}  # Store instances by record_id
+    auto_save: ClassVar[bool] = False
+    _instances: ClassVar[Dict[str, "RecordModel"]] = {}
 
     def __new__(cls, **kwargs):
-        # If an instance already exists for this record_id, return it
         if cls.record_id in cls._instances:
             instance = cls._instances[cls.record_id]
-            # Update instance with any new kwargs if provided
             if kwargs:
                 for key, value in kwargs.items():
                     setattr(instance, key, value)
             return instance
-
-        # If no instance exists, create a new one
         instance = super().__new__(cls)
         cls._instances[cls.record_id] = instance
         return instance
 
     def __init__(self, **kwargs):
-        # Only initialize if this is a new instance
         if not hasattr(self, "_initialized"):
             object.__setattr__(self, "__dict__", {})
-
-            # For RecordModel, we need to handle async initialization differently
-            # Initialize with provided kwargs only for now
             super().__init__(**kwargs)
-
-            # Mark as initialized but not loaded from DB yet
             object.__setattr__(self, "_initialized", True)
             object.__setattr__(self, "_db_loaded", False)
+
+    @classmethod
+    def _singleton_table_and_id(cls) -> tuple[str, str]:
+        """Map record_id like 'sunrise_note:default_models' to table and pk value."""
+        if ":" not in cls.record_id:
+            raise ValueError(f"Invalid record_id: {cls.record_id}")
+        _, table_name = cls.record_id.split(":", 1)
+        return table_name, cls.record_id
 
     async def _load_from_db(self):
         """Load data from database if not already loaded"""
         if not getattr(self, "_db_loaded", False):
+            table_name, record_id = self._singleton_table_and_id()
             result = await repo_query(
-                "SELECT * FROM ONLY $record_id",
-                {"record_id": ensure_record_id(self.record_id)},
+                f"SELECT * FROM {table_name} WHERE id = :id",
+                {"id": record_id},
             )
-
-            # Handle case where record doesn't exist yet
             if result:
-                if isinstance(result, list) and len(result) > 0:
-                    # Standard list response
-                    row = result[0]
-                    if isinstance(row, dict):
-                        for key, value in row.items():
-                            if hasattr(self, key):
-                                object.__setattr__(self, key, value)
-                elif isinstance(result, dict):
-                    # Direct dict response
-                    for key, value in result.items():
+                row = result[0]
+                data = row.get("data") or {}
+                if isinstance(data, dict):
+                    for key, value in data.items():
                         if hasattr(self, key):
                             object.__setattr__(self, key, value)
-
+                # Also load any top-level columns that map directly.
+                for key, value in row.items():
+                    if key != "data" and hasattr(self, key):
+                        object.__setattr__(self, key, value)
             object.__setattr__(self, "_db_loaded", True)
 
     @classmethod
@@ -314,38 +297,32 @@ class RecordModel(BaseModel):
     @model_validator(mode="after")
     def auto_save_validator(self):
         if self.__class__.auto_save:
-            # Auto-save can't work with async - log warning
             logger.warning(
                 f"Auto-save is enabled for {self.__class__.__name__} but update() is now async. Call await instance.update() manually."
             )
         return self
 
     async def update(self):
-        # Get all non-ClassVar fields and their values
+        """Persist the singleton as a JSONB row."""
+        table_name, record_id = self._singleton_table_and_id()
         data = {
             field_name: getattr(self, field_name)
             for field_name, field_info in self.model_fields.items()
             if not str(field_info.annotation).startswith("typing.ClassVar")
         }
-
-        await repo_upsert(
-            self.__class__.table_name
-            if hasattr(self.__class__, "table_name")
-            else "record",
-            self.record_id,
-            data,
-        )
+        await repo_upsert(table_name, record_id, {"data": data}, add_timestamp=True)
 
         result = await repo_query(
-            "SELECT * FROM $record_id", {"record_id": ensure_record_id(self.record_id)}
+            f"SELECT * FROM {table_name} WHERE id = :id",
+            {"id": record_id},
         )
         if result:
-            for key, value in result[0].items():
+            row = result[0]
+            loaded = row.get("data") or {}
+            loaded.update({k: v for k, v in row.items() if k != "data"})
+            for key, value in loaded.items():
                 if hasattr(self, key):
-                    object.__setattr__(
-                        self, key, value
-                    )  # Use object.__setattr__ to avoid triggering validation again
-
+                    object.__setattr__(self, key, value)
         return self
 
     @classmethod

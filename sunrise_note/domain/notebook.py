@@ -6,7 +6,6 @@ from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple, Union
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from surreal_commands import submit_command
-from surrealdb import RecordID
 
 from sunrise_note.database.repository import ensure_record_id, repo_query
 from sunrise_note.domain.base import ObjectModel
@@ -28,17 +27,22 @@ class Notebook(ObjectModel):
 
     async def get_sources(self, include_full_text: bool = False) -> List["Source"]:
         try:
-            source_projection = "" if include_full_text else " omit source.full_text"
+            projection = (
+                "s.id, s.asset, s.title, s.topics, s.command, s.created, s.updated, s.full_text"
+                if include_full_text
+                else "s.id, s.asset, s.title, s.topics, s.command, s.created, s.updated"
+            )
             srcs = await repo_query(
                 f"""
-                select *{source_projection} from (
-                select in as source from reference where out=$id
-                fetch source
-            ) order by source.updated desc
-            """,
-                {"id": ensure_record_id(self.id)},
+                SELECT {projection}
+                FROM source s
+                JOIN reference r ON r.source_id = s.id
+                WHERE r.notebook_id = :notebook_id
+                ORDER BY s.updated DESC
+                """,
+                {"notebook_id": self.id},
             )
-            return [Source(**src["source"]) for src in srcs] if srcs else []
+            return [Source(**src) for src in srcs] if srcs else []
         except Exception as e:
             logger.error(f"Error fetching sources for notebook {self.id}: {str(e)}")
             logger.exception(e)
@@ -46,21 +50,22 @@ class Notebook(ObjectModel):
 
     async def get_notes(self, include_content: bool = False) -> List["Note"]:
         try:
-            note_projection = (
-                " omit note.embedding"
+            projection = (
+                "n.id, n.title, n.summary, n.note_type, n.content, n.embedding, n.created, n.updated"
                 if include_content
-                else " omit note.content, note.embedding"
+                else "n.id, n.title, n.summary, n.note_type, n.created, n.updated"
             )
-            srcs = await repo_query(
+            notes = await repo_query(
                 f"""
-            select *{note_projection} from (
-                select in as note from artifact where out=$id
-                fetch note
-            ) order by note.updated desc
-            """,
-                {"id": ensure_record_id(self.id)},
+                SELECT {projection}
+                FROM note n
+                JOIN artifact a ON a.note_id = n.id
+                WHERE a.notebook_id = :notebook_id
+                ORDER BY n.updated DESC
+                """,
+                {"notebook_id": self.id},
             )
-            return [Note(**src["note"]) for src in srcs] if srcs else []
+            return [Note(**note) for note in notes] if notes else []
         except Exception as e:
             logger.error(f"Error fetching notes for notebook {self.id}: {str(e)}")
             logger.exception(e)
@@ -128,22 +133,17 @@ class Notebook(ObjectModel):
 
     async def get_chat_sessions(self) -> List["ChatSession"]:
         try:
-            srcs = await repo_query(
+            rows = await repo_query(
                 """
-                select * from (
-                    select
-                    <- chat_session as chat_session
-                    from refers_to
-                    where out=$id
-                    fetch chat_session
-                )
-                order by chat_session.updated desc
-            """,
-                {"id": ensure_record_id(self.id)},
+                SELECT c.*
+                FROM chat_session c
+                JOIN refers_to rt ON rt.chat_session_id = c.id
+                WHERE rt.notebook_id = :notebook_id
+                ORDER BY c.updated DESC
+                """,
+                {"notebook_id": self.id},
             )
-            return (
-                [ChatSession(**src["chat_session"][0]) for src in srcs] if srcs else []
-            )
+            return [ChatSession(**row) for row in rows] if rows else []
         except Exception as e:
             logger.error(
                 f"Error fetching chat sessions for notebook {self.id}: {str(e)}"
@@ -161,24 +161,22 @@ class Notebook(ObjectModel):
         - shared_source_count: Sources in other notebooks (will be unlinked only)
         """
         try:
-            notebook_id = ensure_record_id(self.id)
+            notebook_id = self.id
 
-            # Count notes
             note_result = await repo_query(
-                "SELECT count() as count FROM artifact WHERE out = $notebook_id GROUP ALL",
+                "SELECT COUNT(*) as count FROM artifact WHERE notebook_id = :notebook_id",
                 {"notebook_id": notebook_id},
             )
             note_count = note_result[0]["count"] if note_result else 0
 
-            # Get sources with count of references to OTHER notebooks
-            # If assigned_others = 0, source is exclusive to this notebook
-            # If assigned_others > 0, source is shared with other notebooks
             source_counts = await repo_query(
                 """
-                SELECT
-                    id,
-                    count(->reference[WHERE out != $notebook_id].out) as assigned_others
-                FROM (SELECT VALUE <-reference.in AS sources FROM $notebook_id)[0]
+                SELECT s.id, COUNT(r2.notebook_id) as assigned_others
+                FROM source s
+                JOIN reference r1 ON r1.source_id = s.id
+                LEFT JOIN reference r2 ON r2.source_id = s.id AND r2.notebook_id != :notebook_id
+                WHERE r1.notebook_id = :notebook_id
+                GROUP BY s.id
                 """,
                 {"notebook_id": notebook_id},
             )
@@ -216,7 +214,7 @@ class Notebook(ObjectModel):
             raise InvalidInputError("Cannot delete notebook without an ID")
 
         try:
-            notebook_id = ensure_record_id(self.id)
+            notebook_id = self.id
             deleted_notes = 0
             deleted_sources = 0
             unlinked_sources = 0
@@ -230,20 +228,20 @@ class Notebook(ObjectModel):
 
             # Delete artifact relationships
             await repo_query(
-                "DELETE artifact WHERE out = $notebook_id",
+                "DELETE FROM artifact WHERE notebook_id = :notebook_id",
                 {"notebook_id": notebook_id},
             )
 
             # 2. Handle sources
             if delete_exclusive_sources:
-                # Find sources with count of references to OTHER notebooks
-                # If assigned_others = 0, source is exclusive to this notebook
                 source_counts = await repo_query(
                     """
-                    SELECT
-                        id,
-                        count(->reference[WHERE out != $notebook_id].out) as assigned_others
-                    FROM (SELECT VALUE <-reference.in AS sources FROM $notebook_id)[0]
+                    SELECT s.id, COUNT(r2.notebook_id) as assigned_others
+                    FROM source s
+                    JOIN reference r1 ON r1.source_id = s.id
+                    LEFT JOIN reference r2 ON r2.source_id = s.id AND r2.notebook_id != :notebook_id
+                    WHERE r1.notebook_id = :notebook_id
+                    GROUP BY s.id
                     """,
                     {"notebook_id": notebook_id},
                 )
@@ -251,7 +249,6 @@ class Notebook(ObjectModel):
                 for src in source_counts:
                     source_id = src.get("id")
                     if source_id and src.get("assigned_others", 0) == 0:
-                        # Exclusive source - delete it
                         try:
                             source = await Source.get(str(source_id))
                             await source.delete()
@@ -263,16 +260,15 @@ class Notebook(ObjectModel):
                     else:
                         unlinked_sources += 1
             else:
-                # Just count sources that will be unlinked
                 source_result = await repo_query(
-                    "SELECT count() as count FROM reference WHERE out = $notebook_id GROUP ALL",
+                    "SELECT COUNT(*) as count FROM reference WHERE notebook_id = :notebook_id",
                     {"notebook_id": notebook_id},
                 )
                 unlinked_sources = source_result[0]["count"] if source_result else 0
 
             # Delete reference relationships (unlink all sources)
             await repo_query(
-                "DELETE reference WHERE out = $notebook_id",
+                "DELETE FROM reference WHERE notebook_id = :notebook_id",
                 {"notebook_id": notebook_id},
             )
             logger.info(
@@ -307,13 +303,16 @@ class SourceEmbedding(ObjectModel):
 
     async def get_source(self) -> "Source":
         try:
-            src = await repo_query(
+            srcs = await repo_query(
                 """
-            select source.* from $id fetch source
-            """,
-                {"id": ensure_record_id(self.id)},
+                SELECT s.*
+                FROM source s
+                JOIN source_embedding e ON e.source_id = s.id
+                WHERE e.id = :id
+                """,
+                {"id": self.id},
             )
-            return Source(**src[0]["source"])
+            return Source(**srcs[0]) if srcs else Source()
         except Exception as e:
             logger.error(f"Error fetching source for embedding {self.id}: {str(e)}")
             logger.exception(e)
@@ -327,13 +326,16 @@ class SourceInsight(ObjectModel):
 
     async def get_source(self) -> "Source":
         try:
-            src = await repo_query(
+            srcs = await repo_query(
                 """
-            select source.* from $id fetch source
-            """,
-                {"id": ensure_record_id(self.id)},
+                SELECT s.*
+                FROM source s
+                JOIN source_insight i ON i.source_id = s.id
+                WHERE i.id = :id
+                """,
+                {"id": self.id},
             )
-            return Source(**src[0]["source"])
+            return Source(**srcs[0]) if srcs else Source()
         except Exception as e:
             logger.error(f"Error fetching source for insight {self.id}: {str(e)}")
             logger.exception(e)
@@ -359,14 +361,14 @@ class Source(ObjectModel):
     title: Optional[str] = None
     topics: Optional[List[str]] = Field(default_factory=list)
     full_text: Optional[str] = None
-    command: Optional[Union[str, RecordID]] = Field(
-        default=None, description="Link to surreal-commands processing job"
+    command: Optional[Union[str, Any]] = Field(
+        default=None, description="Link to background processing job"
     )
 
     @field_validator("command", mode="before")
     @classmethod
     def parse_command(cls, value):
-        """Parse command field to ensure RecordID format"""
+        """Normalize command/job IDs; preserve non-DB prefixes like 'command:'."""
         if isinstance(value, str) and value:
             return ensure_record_id(value)
         return value
@@ -374,12 +376,10 @@ class Source(ObjectModel):
     @field_validator("id", mode="before")
     @classmethod
     def parse_id(cls, value):
-        """Parse id field to handle both string and RecordID inputs"""
+        """Normalize id to a string."""
         if value is None:
             return None
-        if isinstance(value, RecordID):
-            return str(value)
-        return str(value) if value else None
+        return str(value)
 
     async def get_status(self) -> Optional[str]:
         """Get the processing status of the associated command"""
@@ -407,7 +407,6 @@ class Source(ObjectModel):
             if not status_result:
                 return None
 
-            # Extract execution metadata if available
             result = getattr(status_result, "result", None)
             execution_metadata = (
                 result.get("execution_metadata", {}) if isinstance(result, dict) else {}
@@ -442,14 +441,10 @@ class Source(ObjectModel):
     async def get_embedded_chunks(self) -> int:
         try:
             result = await repo_query(
-                """
-                select count() as chunks from source_embedding where source=$id GROUP ALL
-                """,
-                {"id": ensure_record_id(self.id)},
+                "SELECT COUNT(*) as chunks FROM source_embedding WHERE source_id = :source_id",
+                {"source_id": self.id},
             )
-            if len(result) == 0:
-                return 0
-            return result[0]["chunks"]
+            return result[0]["chunks"] if result else 0
         except Exception as e:
             logger.error(f"Error fetching chunks count for source {self.id}: {str(e)}")
             logger.exception(e)
@@ -458,10 +453,8 @@ class Source(ObjectModel):
     async def get_insights(self) -> List[SourceInsight]:
         try:
             result = await repo_query(
-                """
-                SELECT * FROM source_insight WHERE source=$id
-                """,
-                {"id": ensure_record_id(self.id)},
+                "SELECT * FROM source_insight WHERE source_id = :source_id",
+                {"source_id": self.id},
             )
             return [SourceInsight(**insight) for insight in result]
         except Exception as e:
@@ -477,20 +470,6 @@ class Source(ObjectModel):
     async def vectorize(self) -> str:
         """
         Submit vectorization as a background job using the embed_source command.
-
-        This method leverages the job-based architecture to prevent HTTP connection
-        pool exhaustion when processing large documents. The embed_source command:
-        1. Detects content type from file path
-        2. Chunks text using content-type aware splitter
-        3. Generates all embeddings in batches
-        4. Bulk inserts source_embedding records
-
-        Returns:
-            str: The command/job ID that can be used to track progress via the commands API
-
-        Raises:
-            ValueError: If source has no text to vectorize
-            DatabaseOperationError: If job submission fails
         """
         logger.info(f"Submitting embed_source job for source {self.id}")
 
@@ -498,7 +477,6 @@ class Source(ObjectModel):
             if not self.full_text or not self.full_text.strip():
                 raise ValueError(f"Source {self.id} has no text to vectorize")
 
-            # Submit the embed_source command
             command_id = submit_command(
                 "sunrise_note",
                 "embed_source",
@@ -525,31 +503,11 @@ class Source(ObjectModel):
     async def add_insight(self, insight_type: str, content: str) -> Optional[str]:
         """
         Submit insight creation as an async command (fire-and-forget).
-
-        Submits a create_insight command that handles database operations with
-        automatic retry logic for transaction conflicts. The command also submits
-        an embed_insight command for async embedding.
-
-        This method returns immediately after submitting the command - it does NOT
-        wait for the insight to be created. Use this for batch operations where
-        throughput is more important than immediate confirmation.
-
-        Args:
-            insight_type: Type/category of the insight
-            content: The insight content text
-
-        Returns:
-            command_id for optional tracking, or None if submission failed
-
-        Raises:
-            InvalidInputError: If insight_type or content is empty
         """
         if not insight_type or not content:
             raise InvalidInputError("Insight type and content must be provided")
 
         try:
-            # Submit create_insight command (fire-and-forget)
-            # Command handles retries internally for transaction conflicts
             command_id = submit_command(
                 "sunrise_note",
                 "create_insight",
@@ -570,18 +528,14 @@ class Source(ObjectModel):
             return None
 
     def _prepare_save_data(self) -> dict:
-        """Override to ensure command field is always RecordID format for database"""
+        """Override to ensure command field keeps its job identifier."""
         data = super()._prepare_save_data()
-
-        # Ensure command field is RecordID format if not None
         if data.get("command") is not None:
             data["command"] = ensure_record_id(data["command"])
-
         return data
 
     async def delete(self) -> bool:
         """Delete source and clean up associated file, embeddings, and insights."""
-        # Clean up uploaded file if it exists
         if self.asset and self.asset.file_path:
             file_path = Path(self.asset.file_path)
             if file_path.exists():
@@ -598,16 +552,14 @@ class Source(ObjectModel):
                     f"File {file_path} not found for source {self.id}, skipping cleanup"
                 )
 
-        # Delete associated embeddings and insights to prevent orphaned records
         try:
-            source_id = ensure_record_id(self.id)
             await repo_query(
-                "DELETE source_embedding WHERE source = $source_id",
-                {"source_id": source_id},
+                "DELETE FROM source_embedding WHERE source_id = :source_id",
+                {"source_id": self.id},
             )
             await repo_query(
-                "DELETE source_insight WHERE source = $source_id",
-                {"source_id": source_id},
+                "DELETE FROM source_insight WHERE source_id = :source_id",
+                {"source_id": self.id},
             )
             logger.debug(f"Deleted embeddings and insights for source {self.id}")
         except Exception as e:
@@ -616,7 +568,6 @@ class Source(ObjectModel):
                 "Continuing with source deletion."
             )
 
-        # Call parent delete to remove database record
         return await super().delete()
 
 
@@ -639,14 +590,9 @@ class Note(ObjectModel):
 
         Overrides ObjectModel.save() to submit an async embed_note command
         after saving, instead of inline embedding.
-
-        Returns:
-            Optional[str]: The command_id if embedding was submitted, None otherwise
         """
-        # Call parent save (without embedding)
         await super().save()
 
-        # Submit embedding command (fire-and-forget) if note has content
         if self.id and self.content and self.content.strip():
             command_id = submit_command(
                 "sunrise_note",
@@ -685,12 +631,12 @@ class ChatSession(ObjectModel):
     async def relate_to_notebook(self, notebook_id: str) -> Any:
         if not notebook_id:
             raise InvalidInputError("Notebook ID must be provided")
-        return await self.relate("refers_to", notebook_id)
+        return await self.relate("refers_to", f"notebook:{notebook_id}")
 
     async def relate_to_source(self, source_id: str) -> Any:
         if not source_id:
             raise InvalidInputError("Source ID must be provided")
-        return await self.relate("refers_to", source_id)
+        return await self.relate("refers_to", f"source:{source_id}")
 
 
 async def text_search(
@@ -699,30 +645,82 @@ async def text_search(
     if not keyword:
         raise InvalidInputError("Search keyword cannot be empty")
     try:
-        search_results = await repo_query(
-            """
-            select *
-            from fn::text_search($keyword, $results, $source, $note)
-            """,
-            {"keyword": keyword, "results": results, "source": source, "note": note},
-        )
-        return search_results
+        parts = []
+        params: Dict[str, Any] = {
+            "keyword": keyword,
+            "results": results,
+        }
+        if source:
+            parts.append("""
+                SELECT s.id AS id, s.id AS parent_id, s.title,
+                       ts_rank_cd(to_tsvector('english', s.title), query) AS relevance,
+                       ts_headline('english', s.title, query) AS content
+                FROM source s, websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', s.title) @@ query
+            """)
+            parts.append("""
+                SELECT s.id AS id, s.id AS parent_id, s.title,
+                       ts_rank_cd(to_tsvector('english', s.full_text), query) AS relevance,
+                       ts_headline('english', s.full_text, query) AS content
+                FROM source s, websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', s.full_text) @@ query
+            """)
+            parts.append("""
+                SELECT e.id AS id, e.source_id AS parent_id, s.title,
+                       ts_rank_cd(to_tsvector('english', e.content), query) AS relevance,
+                       ts_headline('english', e.content, query) AS content
+                FROM source_embedding e
+                JOIN source s ON s.id = e.source_id,
+                websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', e.content) @@ query
+            """)
+            parts.append("""
+                SELECT i.id AS id, i.source_id AS parent_id,
+                       i.insight_type || ' - ' || COALESCE(s.title, '') AS title,
+                       ts_rank_cd(to_tsvector('english', i.content), query) AS relevance,
+                       ts_headline('english', i.content, query) AS content
+                FROM source_insight i
+                JOIN source s ON s.id = i.source_id,
+                websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', i.content) @@ query
+            """)
+        if note:
+            parts.append("""
+                SELECT n.id AS id, n.id AS parent_id, n.title,
+                       ts_rank_cd(to_tsvector('english', n.title), query) AS relevance,
+                       ts_headline('english', n.title, query) AS content
+                FROM note n, websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', n.title) @@ query
+            """)
+            parts.append("""
+                SELECT n.id AS id, n.id AS parent_id, n.title,
+                       ts_rank_cd(to_tsvector('english', n.content), query) AS relevance,
+                       ts_headline('english', n.content, query) AS content
+                FROM note n, websearch_to_tsquery('english', :keyword) query
+                WHERE to_tsvector('english', n.content) @@ query
+            """)
+
+        if not parts:
+            return []
+
+        union_sql = " UNION ALL ".join(parts)
+        sql = f"""
+        SELECT id, parent_id, title, content, MAX(relevance) AS relevance
+        FROM ({union_sql}) sub
+        GROUP BY id, parent_id, title, content
+        ORDER BY relevance DESC
+        LIMIT :results
+        """
+        return await repo_query(sql, params)
     except RuntimeError as e:
-        # SurrealDB's search::highlight can compute a byte position that exceeds the
-        # stored string length on large or multi-byte chunks, aborting the whole query
-        # ("position overflow"). Fall back to vector search so the user still gets
-        # results instead of a 500. See issue #648.
-        if "position overflow" in str(e):
+        # ts_headline can throw on unusual byte sequences; fall back to vector search.
+        if "position overflow" in str(e).lower() or "highlight" in str(e).lower():
             logger.warning(
-                f"Highlight position overflow, falling back to vector search: {str(e)}"
+                f"Text search highlight error, falling back to vector search: {str(e)}"
             )
             try:
                 return await vector_search(keyword, results, source, note)
             except Exception as ve:
-                # Both search paths failed (e.g. no embedding model configured).
-                # Surface the failure instead of returning [] — an empty list would
-                # be indistinguishable from a legitimate "no matches" and mask a
-                # total search outage from callers.
                 logger.error(f"Vector search fallback also failed: {str(ve)}")
                 logger.exception(ve)
                 raise DatabaseOperationError(ve)
@@ -747,21 +745,49 @@ async def vector_search(
     try:
         from sunrise_note.utils.embedding import generate_embedding
 
-        # Use unified embedding function (handles chunking if query is very long)
         embed = await generate_embedding(keyword)
-        search_results = await repo_query(
-            """
-            SELECT * FROM fn::vector_search($embed, $results, $source, $note, $minimum_score);
-            """,
-            {
-                "embed": embed,
-                "results": results,
-                "source": source,
-                "note": note,
-                "minimum_score": minimum_score,
-            },
+        parts = []
+        if source:
+            parts.append("""
+                SELECT e.id AS id, e.source_id AS parent_id, s.title,
+                       e.content,
+                       1 - (e.embedding <=> :embed) AS similarity
+                FROM source_embedding e
+                JOIN source s ON s.id = e.source_id
+                WHERE e.embedding IS NOT NULL AND 1 - (e.embedding <=> :embed) >= :minimum_score
+            """)
+            parts.append("""
+                SELECT i.id AS id, i.source_id AS parent_id,
+                       i.insight_type || ' - ' || COALESCE(s.title, '') AS title,
+                       i.content,
+                       1 - (i.embedding <=> :embed) AS similarity
+                FROM source_insight i
+                JOIN source s ON s.id = i.source_id
+                WHERE i.embedding IS NOT NULL AND 1 - (i.embedding <=> :embed) >= :minimum_score
+            """)
+        if note:
+            parts.append("""
+                SELECT n.id AS id, n.id AS parent_id, n.title,
+                       n.content,
+                       1 - (n.embedding <=> :embed) AS similarity
+                FROM note n
+                WHERE n.embedding IS NOT NULL AND 1 - (n.embedding <=> :embed) >= :minimum_score
+            """)
+        if not parts:
+            return []
+
+        union_sql = " UNION ALL ".join(parts)
+        sql = f"""
+        SELECT id, parent_id, title, content, MAX(similarity) AS similarity
+        FROM ({union_sql}) sub
+        GROUP BY id, parent_id, title, content
+        ORDER BY similarity DESC
+        LIMIT :results
+        """
+        return await repo_query(
+            sql,
+            {"embed": embed, "results": results, "minimum_score": minimum_score},
         )
-        return search_results
     except Exception as e:
         logger.error(f"Error performing vector search: {str(e)}")
         logger.exception(e)

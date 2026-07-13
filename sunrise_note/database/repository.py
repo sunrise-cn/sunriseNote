@@ -179,7 +179,10 @@ async def repo_query(
 
     async with _get_engine().connect() as conn:
         result = await conn.execute(text(query_str), bound)
-        rows = result.mappings().all()
+        if result.returns_rows:
+            rows = result.mappings().all()
+        else:
+            rows = []
     return parse_record_ids([dict(row) for row in rows])
 
 
@@ -362,22 +365,40 @@ async def repo_delete_by_table(table: str, id: Union[str, uuid.UUID]) -> bool:
 _RELATIONSHIP_MAP = {
     "reference": ("reference", "source_id", "notebook_id"),
     "artifact": ("artifact", "note_id", "notebook_id"),
-    "refers_to": ("refers_to", "chat_session_id", "target_id"),
 }
+
+
+def _split_prefixed_id(value: str) -> tuple[str, str]:
+    """Split a 'table:uuid' string; returns (table, id)."""
+    if ":" in value:
+        table, _, id_part = value.partition(":")
+        return table, id_part
+    return "", value
 
 
 async def repo_relate(
     source: str, relationship: str, target: str, data: Optional[Dict[str, Any]] = None
 ) -> List[Dict[str, Any]]:
     """Create a graph relationship mapped to a junction table."""
-    if relationship not in _RELATIONSHIP_MAP:
-        raise RuntimeError(f"Unsupported relationship: {relationship}")
-
-    table, source_col, target_col = _RELATIONSHIP_MAP[relationship]
+    source_table, source_id_part = _split_prefixed_id(source)
+    target_table, target_id_part = _split_prefixed_id(target)
     source_uuid = _normalize_id(source)
     target_uuid = _normalize_id(target)
     if source_uuid is None or target_uuid is None:
         raise RuntimeError(f"Invalid source/target ids: {source} -> {target}")
+
+    if relationship in _RELATIONSHIP_MAP:
+        table, source_col, target_col = _RELATIONSHIP_MAP[relationship]
+    elif relationship == "refers_to":
+        table = "refers_to"
+        source_col = "chat_session_id"
+        if target_table == "source":
+            target_col = "source_id"
+        else:
+            # Default to notebook; callers can pass 'notebook:<id>' or plain uuid.
+            target_col = "notebook_id"
+    else:
+        raise RuntimeError(f"Unsupported relationship: {relationship}")
 
     model = get_model_by_table_name(table)
     if model is None:

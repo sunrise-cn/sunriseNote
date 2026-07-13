@@ -140,7 +140,7 @@ class Credential(ObjectModel):
     async def get_by_provider(cls, provider: str) -> List["Credential"]:
         """Get all credentials for a provider."""
         results = await repo_query(
-            "SELECT * FROM credential WHERE string::lowercase(provider) = string::lowercase($provider) ORDER BY created ASC",
+            "SELECT * FROM credential WHERE LOWER(provider) = LOWER(:provider) ORDER BY created ASC",
             {"provider": provider},
         )
         credentials = []
@@ -219,7 +219,7 @@ class Credential(ObjectModel):
         from sunrise_note.ai.models import Model
 
         results = await repo_query(
-            "SELECT * FROM model WHERE credential = $cred_id",
+            "SELECT * FROM model WHERE credential = :cred_id",
             {"cred_id": ensure_record_id(self.id)},
         )
         return [Model(**row) for row in results]

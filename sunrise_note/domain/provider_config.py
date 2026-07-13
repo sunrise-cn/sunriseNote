@@ -206,8 +206,8 @@ class ProviderConfig(RecordModel):
             ProviderConfig: Fresh instance with current database values
         """
         result = await repo_query(
-            "SELECT * FROM ONLY $record_id",
-            {"record_id": ensure_record_id(cls.record_id)},
+            "SELECT * FROM provider_configs WHERE id = :id",
+            {"id": cls.record_id},
         )
 
         if result:
@@ -434,7 +434,7 @@ class ProviderConfig(RecordModel):
         and encryption.
         """
         data = self._prepare_save_data()
-        await repo_upsert("sunrise_note", self.record_id, data)
+        await repo_upsert("provider_configs", self.record_id, data)
         return self
 
     @classmethod

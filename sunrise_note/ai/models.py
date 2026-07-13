@@ -27,7 +27,7 @@ class Model(ObjectModel):
     @classmethod
     async def get_models_by_type(cls, model_type):
         models = await repo_query(
-            "SELECT * FROM model WHERE type=$model_type;", {"model_type": model_type}
+            "SELECT * FROM model WHERE type = :model_type", {"model_type": model_type}
         )
         return [Model(**model) for model in models]
 
@@ -35,7 +35,7 @@ class Model(ObjectModel):
     async def get_by_credential(cls, credential_id: str):
         """Get all models linked to a specific credential."""
         models = await repo_query(
-            "SELECT * FROM model WHERE credential=$cred_id;",
+            "SELECT * FROM model WHERE credential = :cred_id",
             {"cred_id": ensure_record_id(credential_id)},
         )
         return [Model(**model) for model in models]
@@ -74,8 +74,8 @@ class DefaultModels(RecordModel):
     async def get_instance(cls) -> "DefaultModels":
         """Always fetch fresh defaults from database (override parent caching behavior)"""
         result = await repo_query(
-            "SELECT * FROM ONLY $record_id",
-            {"record_id": ensure_record_id(cls.record_id)},
+            "SELECT * FROM default_models WHERE id = :id",
+            {"id": cls.record_id},
         )
 
         if result:

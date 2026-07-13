@@ -416,7 +416,7 @@ def upgrade() -> None:
         sa.Column("name", sa.Text(), nullable=False),
         sa.Column("provider", sa.Text(), nullable=False),
         sa.Column("type", sa.Text(), nullable=False),
-        sa.Column("credential_id", sa.UUID(), nullable=True),
+        sa.Column("credential", sa.UUID(), nullable=True),
         sa.Column(
             "created",
             sa.DateTime(timezone=True),
@@ -430,15 +430,15 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.ForeignKeyConstraint(
-            ["credential_id"], ["credential.id"], ondelete="SET NULL"
+            ["credential"], ["credential.id"], ondelete="SET NULL"
         ),
         sa.PrimaryKeyConstraint("id"),
         if_not_exists=True,
     )
     op.create_index(
-        op.f("ix_model_credential_id"),
+        op.f("ix_model_credential"),
         "model",
-        ["credential_id"],
+        ["credential"],
         unique=False,
         if_not_exists=True,
     )
@@ -678,7 +678,7 @@ def downgrade() -> None:
         op.f("ix_reference_notebook_id"), table_name="reference", if_exists=True
     )
     op.drop_table("reference", if_exists=True)
-    op.drop_index(op.f("ix_model_credential_id"), table_name="model", if_exists=True)
+    op.drop_index(op.f("ix_model_credential"), table_name="model", if_exists=True)
     op.drop_table("model", if_exists=True)
     op.drop_index(
         op.f("ix_artifact_notebook_id"), table_name="artifact", if_exists=True

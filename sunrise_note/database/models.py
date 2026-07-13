@@ -317,7 +317,7 @@ class Model(Base):
     name: Mapped[str] = mapped_column(sa.Text)
     provider: Mapped[str] = mapped_column(sa.Text)
     type: Mapped[str] = mapped_column(sa.Text)
-    credential_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+    credential: Mapped[Optional[uuid.UUID]] = mapped_column(
         ForeignKey("credential.id", ondelete="SET NULL"),
         index=True,
         nullable=True,

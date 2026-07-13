@@ -16,7 +16,7 @@ async def _find_model_record(
 ) -> str | None:
     """Find an existing Model record matching provider + name + type."""
     results = await repo_query(
-        "SELECT * FROM model WHERE provider = $provider AND name = $name AND type = $type",
+        "SELECT * FROM model WHERE provider = :provider AND name = :name AND type = :type",
         {"provider": provider, "name": model_name, "type": model_type},
     )
     if results:

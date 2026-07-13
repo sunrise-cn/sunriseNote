@@ -18,7 +18,9 @@ Supported APIs:
 from __future__ import annotations
 
 import asyncio
+import atexit
 import inspect
+import threading
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -265,6 +267,48 @@ async def _update_command_status(
 # ---------------------------------------------------------------------------
 
 
+# Persistent background event loop used for fire-and-forget commands.  This
+# guarantees that commands submitted from short-lived loops (e.g. inside
+# execute_command_sync running in a thread) continue executing after the caller
+# returns.
+_background_loop: Optional[asyncio.AbstractEventLoop] = None
+_background_thread: Optional[threading.Thread] = None
+
+
+def _ensure_background_loop() -> asyncio.AbstractEventLoop:
+    """Return the shared background event loop, starting it if necessary."""
+    global _background_loop, _background_thread
+    if _background_loop is None or _background_loop.is_closed():
+        _background_loop = asyncio.new_event_loop()
+        _background_thread = threading.Thread(
+            target=_background_loop.run_forever,
+            name="pg_commands_background",
+            daemon=True,
+        )
+        _background_thread.start()
+    return _background_loop
+
+
+def _shutdown_background_loop() -> None:
+    """Stop the shared background event loop on process exit."""
+    global _background_loop, _background_thread
+    loop = _background_loop
+    thread = _background_thread
+    if loop is not None and not loop.is_closed():
+        loop.call_soon_threadsafe(loop.stop)
+        if thread is not None and thread.is_alive():
+            thread.join(timeout=5)
+        try:
+            loop.close()
+        except Exception:
+            pass
+    _background_loop = None
+    _background_thread = None
+
+
+atexit.register(_shutdown_background_loop)
+
+
 def _run_coro_sync(coro):
     """Run a coroutine synchronously, even from inside a running event loop."""
     try:
@@ -289,8 +333,10 @@ def submit_command(
 ) -> str:
     """Submit a command job and return its ``command:<uuid>`` id.
 
-    The command is executed asynchronously (fire-and-forget) using the current
-    event loop when one is available; otherwise it is scheduled in a new loop.
+    The command is executed asynchronously (fire-and-forget) in a persistent
+    background event loop.  This ensures the job keeps running even when
+    submit_command is called from an ephemeral loop such as the one created by
+    execute_command_sync running in a thread.
     """
     item = registry.get_command(app, command_name)
     if item is None:
@@ -313,20 +359,11 @@ def submit_command(
     command_id = _make_command_id(row["id"])
     logger.info(f"Submitted command {command_id} for {app}.{command_name}")
 
-    # Schedule execution.
+    # Schedule execution in the persistent background loop so fire-and-forget
+    # jobs survive even when the caller's loop is short-lived.
     coro = _execute_registered_command(item, args, context, command_id)
-    try:
-        loop = asyncio.get_running_loop()
-        loop.create_task(coro)
-    except RuntimeError:
-        # No running loop; start a background thread with a fresh loop so the
-        # caller can return immediately.
-        def _run_in_new_loop() -> None:
-            asyncio.run(coro)
-
-        import threading
-
-        threading.Thread(target=_run_in_new_loop, daemon=True).start()
+    loop = _ensure_background_loop()
+    asyncio.run_coroutine_threadsafe(coro, loop)
 
     return command_id
 

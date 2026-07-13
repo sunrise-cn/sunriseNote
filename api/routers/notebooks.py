@@ -51,10 +51,26 @@ async def get_notebooks(
 
         # Build the query with counts
         query = f"""
-            SELECT *,
-            count(<-reference.in) as source_count,
-            count(<-artifact.in) as note_count
+            SELECT
+                notebook.id,
+                notebook.name,
+                notebook.description,
+                notebook.archived,
+                notebook.created,
+                notebook.updated,
+                COALESCE(source_counts.source_count, 0) AS source_count,
+                COALESCE(note_counts.note_count, 0) AS note_count
             FROM notebook
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS source_count
+                FROM reference
+                GROUP BY notebook_id
+            ) AS source_counts ON source_counts.notebook_id = notebook.id
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS note_count
+                FROM artifact
+                GROUP BY notebook_id
+            ) AS note_counts ON note_counts.notebook_id = notebook.id
             ORDER BY {validated_order_by}
         """
 
@@ -150,10 +166,27 @@ async def get_notebook(notebook_id: str):
     try:
         # Query with counts for single notebook
         query = """
-            SELECT *,
-            count(<-reference.in) as source_count,
-            count(<-artifact.in) as note_count
-            FROM $notebook_id
+            SELECT
+                notebook.id,
+                notebook.name,
+                notebook.description,
+                notebook.archived,
+                notebook.created,
+                notebook.updated,
+                COALESCE(source_counts.source_count, 0) AS source_count,
+                COALESCE(note_counts.note_count, 0) AS note_count
+            FROM notebook
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS source_count
+                FROM reference
+                GROUP BY notebook_id
+            ) AS source_counts ON source_counts.notebook_id = notebook.id
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS note_count
+                FROM artifact
+                GROUP BY notebook_id
+            ) AS note_counts ON note_counts.notebook_id = notebook.id
+            WHERE notebook.id = :notebook_id
         """
         result = await repo_query(query, {"notebook_id": ensure_record_id(notebook_id)})
 
@@ -200,10 +233,27 @@ async def update_notebook(notebook_id: str, notebook_update: NotebookUpdate):
 
         # Query with counts after update
         query = """
-            SELECT *,
-            count(<-reference.in) as source_count,
-            count(<-artifact.in) as note_count
-            FROM $notebook_id
+            SELECT
+                notebook.id,
+                notebook.name,
+                notebook.description,
+                notebook.archived,
+                notebook.created,
+                notebook.updated,
+                COALESCE(source_counts.source_count, 0) AS source_count,
+                COALESCE(note_counts.note_count, 0) AS note_count
+            FROM notebook
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS source_count
+                FROM reference
+                GROUP BY notebook_id
+            ) AS source_counts ON source_counts.notebook_id = notebook.id
+            LEFT JOIN (
+                SELECT notebook_id, COUNT(*) AS note_count
+                FROM artifact
+                GROUP BY notebook_id
+            ) AS note_counts ON note_counts.notebook_id = notebook.id
+            WHERE notebook.id = :notebook_id
         """
         result = await repo_query(query, {"notebook_id": ensure_record_id(notebook_id)})
 
@@ -258,7 +308,7 @@ async def add_source_to_notebook(notebook_id: str, source_id: str):
 
         # Check if reference already exists (idempotency)
         existing_ref = await repo_query(
-            "SELECT * FROM reference WHERE out = $source_id AND in = $notebook_id",
+            "SELECT * FROM reference WHERE source_id = :source_id AND notebook_id = :notebook_id",
             {
                 "notebook_id": ensure_record_id(notebook_id),
                 "source_id": ensure_record_id(source_id),
@@ -268,7 +318,7 @@ async def add_source_to_notebook(notebook_id: str, source_id: str):
         # If reference doesn't exist, create it
         if not existing_ref:
             await repo_query(
-                "RELATE $source_id->reference->$notebook_id",
+                "INSERT INTO reference (source_id, notebook_id) VALUES (:source_id, :notebook_id)",
                 {
                     "notebook_id": ensure_record_id(notebook_id),
                     "source_id": ensure_record_id(source_id),
@@ -298,7 +348,7 @@ async def remove_source_from_notebook(notebook_id: str, source_id: str):
 
         # Delete the reference record linking source to notebook
         await repo_query(
-            "DELETE FROM reference WHERE out = $notebook_id AND in = $source_id",
+            "DELETE FROM reference WHERE notebook_id = :notebook_id AND source_id = :source_id",
             {
                 "notebook_id": ensure_record_id(notebook_id),
                 "source_id": ensure_record_id(source_id),

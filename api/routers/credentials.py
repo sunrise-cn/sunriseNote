@@ -283,7 +283,7 @@ async def delete_credential(
 
             # Query linked models
             linked = await repo_query(
-                "SELECT * FROM model WHERE credential = $cred_id",
+                "SELECT * FROM model WHERE credential = :cred_id",
                 {"cred_id": ensure_record_id(credential_id)},
             )
             deleted_models = 0
@@ -295,7 +295,7 @@ async def delete_credential(
                     model_id = str(model_row.get("id", ""))
                     if model_id:
                         await repo_query(
-                            "UPDATE $model_id SET credential = $target_id",
+                            "UPDATE model SET credential = :target_id WHERE id = :model_id",
                             {
                                 "model_id": ensure_record_id(model_id),
                                 "target_id": ensure_record_id(target_cred.id),
@@ -306,7 +306,7 @@ async def delete_credential(
                 for model_row in linked:
                     model_id = str(model_row.get("id", ""))
                     if model_id:
-                        await repo_delete(model_id)
+                        await repo_delete(f"model:{model_id}")
                         deleted_models += 1
 
             # Delete the credential itself

@@ -224,7 +224,7 @@ async def embed_note_command(input_data: EmbedNoteInput) -> EmbedNoteOutput:
 
         # 3. UPSERT embedding into note record
         await repo_query(
-            "UPDATE $note_id SET embedding = $embedding",
+            "UPDATE note SET embedding = :embedding WHERE id = :note_id",
             {
                 "note_id": ensure_record_id(input_data.note_id),
                 "embedding": embedding,
@@ -321,7 +321,7 @@ async def embed_insight_command(input_data: EmbedInsightInput) -> EmbedInsightOu
 
         # 3. UPSERT embedding into insight record
         await repo_query(
-            "UPDATE $insight_id SET embedding = $embedding",
+            "UPDATE source_insight SET embedding = :embedding WHERE id = :insight_id",
             {
                 "insight_id": ensure_record_id(input_data.insight_id),
                 "embedding": embedding,
@@ -413,7 +413,7 @@ async def embed_source_command(input_data: EmbedSourceInput) -> EmbedSourceOutpu
         # 2. DELETE existing embeddings (idempotency)
         logger.debug(f"Deleting existing embeddings for source {input_data.source_id}")
         await repo_query(
-            "DELETE source_embedding WHERE source = $source_id",
+            "DELETE FROM source_embedding WHERE source_id = :source_id",
             {"source_id": ensure_record_id(input_data.source_id)},
         )
 
@@ -453,7 +453,7 @@ async def embed_source_command(input_data: EmbedSourceInput) -> EmbedSourceOutpu
         # 6. Bulk INSERT source_embedding records
         records = [
             {
-                "source": ensure_record_id(input_data.source_id),
+                "source_id": ensure_record_id(input_data.source_id),
                 "order": idx,
                 "content": chunk,
                 "embedding": embedding,
@@ -623,12 +623,8 @@ async def legacy_embed_chunk_command(
 
         await repo_query(
             """
-            CREATE source_embedding CONTENT {
-                "source": $source_id,
-                "order": $order,
-                "content": $content,
-                "embedding": $embedding,
-            };
+            INSERT INTO source_embedding (source_id, "order", content, embedding)
+            VALUES (:source_id, :order, :content, :embedding)
             """,
             {
                 "source_id": ensure_record_id(input_data.source_id),
@@ -759,11 +755,9 @@ async def create_insight_command(
         # 1. Create insight record in database
         result = await repo_query(
             """
-            CREATE source_insight CONTENT {
-                "source": $source_id,
-                "insight_type": $insight_type,
-                "content": $content
-            };
+            INSERT INTO source_insight (source_id, insight_type, content)
+            VALUES (:source_id, :insight_type, :content)
+            RETURNING id
             """,
             {
                 "source_id": ensure_record_id(input_data.source_id),
@@ -838,25 +832,15 @@ async def collect_items_for_rebuild(
 
     if include_sources:
         if mode == "existing":
-            # Query sources with embeddings (via source_embedding table)
+            # Query distinct sources with embeddings (via source_embedding table)
             result = await repo_query(
-                """
-                RETURN array::distinct(
-                    SELECT VALUE source.id
-                    FROM source_embedding
-                    WHERE embedding != none AND array::len(embedding) > 0
-                )
-                """
+                "SELECT DISTINCT source_id AS id FROM source_embedding WHERE embedding IS NOT NULL"
             )
-            # RETURN returns the array directly as the result (not nested)
-            if result:
-                items["sources"] = [str(item) for item in result]
-            else:
-                items["sources"] = []
+            items["sources"] = [str(item["id"]) for item in result] if result else []
         else:  # mode == "all"
             # Query all sources with non-empty content
             result = await repo_query(
-                "SELECT id FROM source WHERE full_text != none AND string::trim(full_text) != ''"
+                "SELECT id FROM source WHERE full_text IS NOT NULL AND TRIM(full_text) != ''"
             )
             items["sources"] = [str(item["id"]) for item in result] if result else []
 
@@ -866,12 +850,12 @@ async def collect_items_for_rebuild(
         if mode == "existing":
             # Query notes with embeddings
             result = await repo_query(
-                "SELECT id FROM note WHERE embedding != none AND array::len(embedding) > 0"
+                "SELECT id FROM note WHERE embedding IS NOT NULL"
             )
         else:  # mode == "all"
             # Query all notes with non-empty content
             result = await repo_query(
-                "SELECT id FROM note WHERE content != none AND string::trim(content) != ''"
+                "SELECT id FROM note WHERE content IS NOT NULL AND TRIM(content) != ''"
             )
 
         items["notes"] = [str(item["id"]) for item in result] if result else []
@@ -881,12 +865,12 @@ async def collect_items_for_rebuild(
         if mode == "existing":
             # Query insights with embeddings
             result = await repo_query(
-                "SELECT id FROM source_insight WHERE embedding != none AND array::len(embedding) > 0"
+                "SELECT id FROM source_insight WHERE embedding IS NOT NULL"
             )
         else:  # mode == "all"
             # Query all insights with non-empty content
             result = await repo_query(
-                "SELECT id FROM source_insight WHERE content != none AND string::trim(content) != ''"
+                "SELECT id FROM source_insight WHERE content IS NOT NULL AND TRIM(content) != ''"
             )
 
         items["insights"] = [str(item["id"]) for item in result] if result else []

@@ -145,18 +145,18 @@ async def get_source_chat_sessions(source_id: str = Path(..., description="Sourc
 
         # Get sessions that refer to this source - first get relations, then sessions
         relations = await repo_query(
-            "SELECT in FROM refers_to WHERE out = $source_id",
+            "SELECT chat_session_id FROM refers_to WHERE source_id = :source_id AND chat_session_id IS NOT NULL",
             {"source_id": ensure_record_id(full_source_id)},
         )
 
         sessions = []
         for relation in relations:
-            session_id_raw = relation.get("in")
+            session_id_raw = relation.get("chat_session_id")
             if session_id_raw:
                 session_id = str(session_id_raw)
 
                 session_result = await repo_query(
-                    "SELECT * FROM $id", {"id": ensure_record_id(session_id)}
+                    "SELECT * FROM chat_session WHERE id = :id", {"id": ensure_record_id(session_id)}
                 )
                 if session_result and len(session_result) > 0:
                     session_data = session_result[0]
@@ -220,7 +220,7 @@ async def get_source_chat_session(
 
         # Verify session is related to this source
         relation_query = await repo_query(
-            "SELECT * FROM refers_to WHERE in = $session_id AND out = $source_id",
+            "SELECT * FROM refers_to WHERE chat_session_id = :session_id AND source_id = :source_id",
             {
                 "session_id": ensure_record_id(full_session_id),
                 "source_id": ensure_record_id(full_source_id),
@@ -318,7 +318,7 @@ async def update_source_chat_session(
 
         # Verify session is related to this source
         relation_query = await repo_query(
-            "SELECT * FROM refers_to WHERE in = $session_id AND out = $source_id",
+            "SELECT * FROM refers_to WHERE chat_session_id = :session_id AND source_id = :source_id",
             {
                 "session_id": ensure_record_id(full_session_id),
                 "source_id": ensure_record_id(full_source_id),
@@ -388,7 +388,7 @@ async def delete_source_chat_session(
 
         # Verify session is related to this source
         relation_query = await repo_query(
-            "SELECT * FROM refers_to WHERE in = $session_id AND out = $source_id",
+            "SELECT * FROM refers_to WHERE chat_session_id = :session_id AND source_id = :source_id",
             {
                 "session_id": ensure_record_id(full_session_id),
                 "source_id": ensure_record_id(full_source_id),
@@ -508,7 +508,7 @@ async def send_message_to_source_chat(
 
         # Verify session is related to this source
         relation_query = await repo_query(
-            "SELECT * FROM refers_to WHERE in = $session_id AND out = $source_id",
+            "SELECT * FROM refers_to WHERE chat_session_id = :session_id AND source_id = :source_id",
             {
                 "session_id": ensure_record_id(full_session_id),
                 "source_id": ensure_record_id(full_source_id),

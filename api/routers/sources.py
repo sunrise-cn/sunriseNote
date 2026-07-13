@@ -192,15 +192,26 @@ async def get_sources(
             if not notebook:
                 raise HTTPException(status_code=404, detail="Notebook not found")
 
-            # Query sources for specific notebook - include command field with FETCH
+            # Query sources for specific notebook - include command field
             query = f"""
-                SELECT id, asset, created, title, updated, topics, command,
-                (SELECT VALUE count() FROM source_insight WHERE source = $parent.id GROUP ALL)[0].count OR 0 AS insights_count,
-                (SELECT VALUE id FROM source_embedding WHERE source = $parent.id LIMIT 1) != [] AS embedded
-                FROM (select value in from reference where out=$notebook_id)
+                SELECT
+                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command,
+                    COALESCE(si.insights_count, 0) AS insights_count,
+                    CASE WHEN se.source_id IS NOT NULL THEN TRUE ELSE FALSE END AS embedded
+                FROM source s
+                JOIN reference r ON r.source_id = s.id
+                LEFT JOIN (
+                    SELECT source_id, COUNT(*) AS insights_count
+                    FROM source_insight
+                    GROUP BY source_id
+                ) si ON si.source_id = s.id
+                LEFT JOIN (
+                    SELECT DISTINCT source_id
+                    FROM source_embedding
+                ) se ON se.source_id = s.id
+                WHERE r.notebook_id = :notebook_id
                 {order_clause}
-                LIMIT $limit START $offset
-                FETCH command
+                LIMIT :limit OFFSET :offset
             """
             result = await repo_query(
                 query,
@@ -211,15 +222,24 @@ async def get_sources(
                 },
             )
         else:
-            # Query all sources - include command field with FETCH
+            # Query all sources - include command field
             query = f"""
-                SELECT id, asset, created, title, updated, topics, command,
-                (SELECT VALUE count() FROM source_insight WHERE source = $parent.id GROUP ALL)[0].count OR 0 AS insights_count,
-                (SELECT VALUE id FROM source_embedding WHERE source = $parent.id LIMIT 1) != [] AS embedded
-                FROM source
+                SELECT
+                    s.id, s.asset, s.created, s.title, s.updated, s.topics, s.command,
+                    COALESCE(si.insights_count, 0) AS insights_count,
+                    CASE WHEN se.source_id IS NOT NULL THEN TRUE ELSE FALSE END AS embedded
+                FROM source s
+                LEFT JOIN (
+                    SELECT source_id, COUNT(*) AS insights_count
+                    FROM source_insight
+                    GROUP BY source_id
+                ) si ON si.source_id = s.id
+                LEFT JOIN (
+                    SELECT DISTINCT source_id
+                    FROM source_embedding
+                ) se ON se.source_id = s.id
                 {order_clause}
-                LIMIT $limit START $offset
-                FETCH command
+                LIMIT :limit OFFSET :offset
             """
             result = await repo_query(query, {"limit": limit, "offset": offset})
 
@@ -647,11 +667,11 @@ async def get_source(source_id: str):
 
         # Get associated notebooks
         notebooks_query = await repo_query(
-            "SELECT VALUE out FROM reference WHERE in = $source_id",
+            "SELECT notebook_id FROM reference WHERE source_id = :source_id",
             {"source_id": ensure_record_id(source.id or source_id)},
         )
         notebook_ids = (
-            [str(nb_id) for nb_id in notebooks_query] if notebooks_query else []
+            [str(row["notebook_id"]) for row in notebooks_query] if notebooks_query else []
         )
 
         return SourceResponse(
@@ -844,15 +864,13 @@ async def retry_source_processing(source_id: str):
                 )
                 # Continue with retry if we can't check status
 
-        # Get notebooks that this source belongs to. `reference` is a graph edge
-        # (RELATE source->reference->notebook), so it only has `in`/`out` columns —
-        # there is no `source`/`notebook` column. Mirror the working query at the
-        # source-list path above. See issue #861.
+        # Get notebooks that this source belongs to. In PostgreSQL the reference
+        # junction table has source_id/notebook_id columns.
         references = await repo_query(
-            "SELECT VALUE out FROM reference WHERE in = $source_id",
+            "SELECT notebook_id FROM reference WHERE source_id = :source_id",
             {"source_id": ensure_record_id(source.id or source_id)},
         )
-        notebook_ids = [str(nb_id) for nb_id in references] if references else []
+        notebook_ids = [str(row["notebook_id"]) for row in references] if references else []
 
         if not notebook_ids:
             raise HTTPException(

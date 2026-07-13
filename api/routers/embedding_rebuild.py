@@ -39,20 +39,14 @@ async def start_rebuild(request: RebuildRequest):
 
         if request.include_sources:
             if request.mode == "existing":
-                # Count sources with embeddings
+                # Count distinct sources with embeddings
                 result = await repo_query(
-                    """
-                    SELECT VALUE count(array::distinct(
-                        SELECT VALUE source.id
-                        FROM source_embedding
-                        WHERE embedding != none AND array::len(embedding) > 0
-                    )) as count FROM {}
-                    """
+                    "SELECT COUNT(DISTINCT source_id) AS count FROM source_embedding WHERE embedding IS NOT NULL"
                 )
             else:
                 # Count all sources with content
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source WHERE full_text != none GROUP ALL"
+                    "SELECT COUNT(*) AS count FROM source WHERE full_text IS NOT NULL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -63,11 +57,11 @@ async def start_rebuild(request: RebuildRequest):
         if request.include_notes:
             if request.mode == "existing":
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM note WHERE embedding != none AND array::len(embedding) > 0 GROUP ALL"
+                    "SELECT COUNT(*) AS count FROM note WHERE embedding IS NOT NULL"
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM note WHERE content != none GROUP ALL"
+                    "SELECT COUNT(*) AS count FROM note WHERE content IS NOT NULL"
                 )
 
             if result and isinstance(result[0], dict):
@@ -78,11 +72,11 @@ async def start_rebuild(request: RebuildRequest):
         if request.include_insights:
             if request.mode == "existing":
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source_insight WHERE embedding != none AND array::len(embedding) > 0 GROUP ALL"
+                    "SELECT COUNT(*) AS count FROM source_insight WHERE embedding IS NOT NULL"
                 )
             else:
                 result = await repo_query(
-                    "SELECT VALUE count() as count FROM source_insight GROUP ALL"
+                    "SELECT COUNT(*) AS count FROM source_insight"
                 )
 
             if result and isinstance(result[0], dict):

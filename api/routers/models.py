@@ -210,7 +210,7 @@ async def create_model(model_data: ModelCreate):
         from sunrise_note.database.repository import repo_query
 
         existing = await repo_query(
-            "SELECT * FROM model WHERE string::lowercase(provider) = $provider AND string::lowercase(name) = $name AND string::lowercase(type) = $type LIMIT 1",
+            "SELECT * FROM model WHERE LOWER(provider) = :provider AND LOWER(name) = :name AND LOWER(type) = :type LIMIT 1",
             {
                 "provider": model_data.provider.lower(),
                 "name": model_data.name.lower(),
@@ -618,7 +618,7 @@ async def get_models_by_provider(provider: str):
         from sunrise_note.database.repository import repo_query
 
         models = await repo_query(
-            "SELECT * FROM model WHERE provider = $provider ORDER BY type, name",
+            "SELECT * FROM model WHERE provider = :provider ORDER BY type, name",
             {"provider": provider},
         )
 

@@ -56,11 +56,9 @@ class CommandResult:
     created: Optional[datetime] = None
     updated: Optional[datetime] = None
 
-    @property
     def is_complete(self) -> bool:
         return self.status in ("completed", "failed")
 
-    @property
     def is_success(self) -> bool:
         return self.status == "completed"
 
@@ -208,7 +206,11 @@ async def _execute_registered_command(
                 try:
                     input_obj = annotation(**args)
                     result = await fn(input_obj) if inspect.iscoroutinefunction(fn) else fn(input_obj)
-                except Exception:
+                except Exception as construct_err:
+                    logger.warning(
+                        f"Failed to construct {annotation.__name__} from args: {construct_err}. "
+                        f"Falling back to kwargs call."
+                    )
                     # Fall through to direct kwargs call on mismatch.
                     result = await fn(**args) if inspect.iscoroutinefunction(fn) else fn(**args)
             else:
@@ -263,6 +265,22 @@ async def _update_command_status(
 # ---------------------------------------------------------------------------
 
 
+def _run_coro_sync(coro):
+    """Run a coroutine synchronously, even from inside a running event loop."""
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(coro)
+
+    # Already inside a running loop (e.g. nested inside execute_command_sync).
+    # Run the coroutine in a fresh thread with its own event loop to avoid
+    # asyncio.run() raising RuntimeError.
+    import concurrent.futures
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=1) as pool:
+        return pool.submit(asyncio.run, coro).result()
+
+
 def submit_command(
     app: str,
     command_name: str,
@@ -278,9 +296,9 @@ def submit_command(
     if item is None:
         raise ValueError(f"Command {app}.{command_name} is not registered")
 
-    # Synchronously create the command row using a dedicated connection so this
-    # function can be called from sync code paths.
-    row = asyncio.run(
+    # Synchronously create the command row. Use _run_coro_sync so this works
+    # whether called from sync code or from within an already-running event loop.
+    row = _run_coro_sync(
         repo_create(
             "command",
             {

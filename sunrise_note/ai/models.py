@@ -78,20 +78,22 @@ class DefaultModels(RecordModel):
             {"id": cls.record_id},
         )
 
+        row = {}
         if result:
             if isinstance(result, list) and len(result) > 0:
-                data = result[0]
+                row = result[0]
             elif isinstance(result, dict):
-                data = result
-            else:
-                data = {}
-        else:
-            data = {}
+                row = result
+
+        # The actual defaults live inside the JSONB `data` column; top-level
+        # columns (id, updated) are metadata, not model fields.
+        config = row.get("data") or {}
 
         # Create new instance with fresh data (bypass singleton cache)
         instance = object.__new__(cls)
         object.__setattr__(instance, "__dict__", {})
-        super(RecordModel, instance).__init__(**data)
+        super(RecordModel, instance).__init__(**config)
+        object.__setattr__(instance, "_db_loaded", True)
         return instance
 
 

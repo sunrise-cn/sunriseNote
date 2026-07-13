@@ -20,7 +20,7 @@ class NotebookUpdate(BaseModel):
 class NotebookResponse(BaseModel):
     id: str
     name: str
-    description: str
+    description: Optional[str] = Field(default="", description="Description of the notebook")
     archived: bool
     created: str
     updated: str

@@ -117,6 +117,29 @@ def _normalize_id(value: Any) -> Optional[uuid.UUID]:
     return None
 
 
+def _coerce_id_for_pk(id_value: Any, pk_col: Any) -> Any:
+    """Normalize ``id_value`` according to the primary key column type.
+
+    UUID primary keys accept plain UUIDs, UUID strings, or legacy ``table:uuid``
+    strings. Text/string primary keys (e.g. ``default_models.id``) are passed
+    through unchanged so singleton records like ``sunrise_note:default_models``
+    can be upserted.
+    """
+    col_type = getattr(pk_col, "type", None)
+    is_uuid_pk = isinstance(col_type, sa.UUID) or (
+        col_type is not None
+        and col_type.__class__.__name__.lower().endswith("uuid")
+    )
+    if is_uuid_pk:
+        normalized = _normalize_id(id_value)
+        if normalized is None:
+            raise RuntimeError(f"Invalid UUID id: {id_value}")
+        return normalized
+    if isinstance(id_value, uuid.UUID):
+        return str(id_value)
+    return id_value
+
+
 def _strip_table_prefix(value: str) -> str:
     """Return the ID portion of an old ``table:id`` string."""
     if isinstance(value, str) and ":" in value:
@@ -267,11 +290,9 @@ async def repo_upsert(
         created = await repo_create(table, data)
         return [created]
 
-    record_uuid = _normalize_id(id)
-    if record_uuid is None:
-        raise RuntimeError(f"Invalid id for upsert: {id}")
+    record_pk = _coerce_id_for_pk(id, pk_col)
 
-    data[pk_col.name] = record_uuid
+    data[pk_col.name] = record_pk
     stmt = (
         insert(table_obj)
         .values(data)
@@ -283,7 +304,7 @@ async def repo_upsert(
 
     return await repo_query(
         f"SELECT * FROM {table_obj.name} WHERE {pk_col.name} = :id",
-        {"id": record_uuid},
+        {"id": record_pk},
     )
 
 
@@ -293,9 +314,9 @@ async def repo_update(table: str, id: str, data: Dict[str, Any]) -> List[Dict[st
     if model is None:
         raise RuntimeError(f"Unknown table: {table}")
 
-    record_uuid = _normalize_id(id)
-    if record_uuid is None:
-        raise RuntimeError(f"Invalid id for update: {id}")
+    table_obj = model.__table__
+    pk_col = next(iter(table_obj.primary_key.columns))
+    record_pk = _coerce_id_for_pk(id, pk_col)
 
     data = dict(data)
     data.pop("id", None)
@@ -303,10 +324,7 @@ async def repo_update(table: str, id: str, data: Dict[str, Any]) -> List[Dict[st
         data["created"] = datetime.fromisoformat(data["created"].replace("Z", "+00:00"))
     data["updated"] = datetime.now(timezone.utc)
 
-    table_obj = model.__table__
-    pk_col = next(iter(table_obj.primary_key.columns))
-
-    stmt = sa.update(table_obj).where(pk_col == record_uuid).values(data)
+    stmt = sa.update(table_obj).where(pk_col == record_pk).values(data)
     async with _get_engine().begin() as conn:
         result = await conn.execute(stmt)
         if result.rowcount == 0:
@@ -314,7 +332,7 @@ async def repo_update(table: str, id: str, data: Dict[str, Any]) -> List[Dict[st
 
     return await repo_query(
         f"SELECT * FROM {table_obj.name} WHERE {pk_col.name} = :id",
-        {"id": record_uuid},
+        {"id": record_pk},
     )
 
 
@@ -328,18 +346,15 @@ async def repo_delete(record_id: Union[str, uuid.UUID]) -> bool:
             "or use repo_delete_by_table(table, id)"
         )
 
-    record_uuid = _normalize_id(record_id)
-    if record_uuid is None:
-        raise RuntimeError(f"Invalid id for delete: {record_id}")
-
     model = get_model_by_table_name(table)
     if model is None:
         raise RuntimeError(f"Unknown table: {table}")
 
     table_obj = model.__table__
     pk_col = next(iter(table_obj.primary_key.columns))
+    record_pk = _coerce_id_for_pk(record_id, pk_col)
 
-    stmt = sa.delete(table_obj).where(pk_col == record_uuid)
+    stmt = sa.delete(table_obj).where(pk_col == record_pk)
     async with _get_engine().begin() as conn:
         result = await conn.execute(stmt)
         return result.rowcount > 0
@@ -351,14 +366,11 @@ async def repo_delete_by_table(table: str, id: Union[str, uuid.UUID]) -> bool:
     if model is None:
         raise RuntimeError(f"Unknown table: {table}")
 
-    record_uuid = _normalize_id(id)
-    if record_uuid is None:
-        raise RuntimeError(f"Invalid id for delete: {id}")
-
     table_obj = model.__table__
     pk_col = next(iter(table_obj.primary_key.columns))
+    record_pk = _coerce_id_for_pk(id, pk_col)
 
-    stmt = sa.delete(table_obj).where(pk_col == record_uuid)
+    stmt = sa.delete(table_obj).where(pk_col == record_pk)
     async with _get_engine().begin() as conn:
         result = await conn.execute(stmt)
         return result.rowcount > 0

@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 
 from loguru import logger
 from pydantic import BaseModel
-from surreal_commands import CommandInput, CommandOutput, command
+from sunrise_note.database.pg_commands import CommandInput, CommandOutput, command
 
 from sunrise_note.database.repository import ensure_record_id
 from sunrise_note.domain.notebook import Source

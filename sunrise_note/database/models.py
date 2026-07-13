@@ -331,7 +331,7 @@ class Model(Base):
         onupdate=func.now(),
     )
 
-    credential: Mapped[Optional["Credential"]] = relationship(back_populates="models")
+    credential_rel: Mapped[Optional["Credential"]] = relationship(back_populates="models")
 
 
 class Credential(Base):
@@ -366,7 +366,7 @@ class Credential(Base):
         onupdate=func.now(),
     )
 
-    models: Mapped[list["Model"]] = relationship(back_populates="credential")
+    models: Mapped[list["Model"]] = relationship(back_populates="credential_rel")
 
 
 class Transformation(Base):
@@ -649,4 +649,38 @@ class ContentSettings(Base):
         sa.DateTime(timezone=True),
         server_default=func.now(),
         onupdate=func.now(),
+    )
+
+
+class Command(Base):
+    """Lightweight job queue backed by PostgreSQL (replaces surreal_commands)."""
+
+    __tablename__ = "command"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        default=_generate_uuid,
+    )
+    app: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    command: Mapped[str] = mapped_column(sa.Text, nullable=False)
+    args: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    context: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(
+        sa.Text, nullable=False, default="queued"
+    )
+    result: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB)
+    error_message: Mapped[Optional[str]] = mapped_column(sa.Text)
+    created: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True), server_default=func.now()
+    )
+    updated: Mapped[datetime] = mapped_column(
+        sa.DateTime(timezone=True),
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        Index("ix_command_status", "status"),
+        Index("ix_command_app_command", "app", "command"),
     )

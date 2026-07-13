@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from pydantic import BaseModel, Field
-from surreal_commands import registry
+from sunrise_note.database.pg_commands import registry
 
 from api.command_service import CommandService
 

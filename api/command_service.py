@@ -1,7 +1,7 @@
 from typing import Any, Dict, List, Optional
 
 from loguru import logger
-from surreal_commands import get_command_status, submit_command
+from sunrise_note.database.pg_commands import get_command_status, submit_command
 
 
 class CommandService:

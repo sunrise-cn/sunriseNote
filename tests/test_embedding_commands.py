@@ -1,7 +1,7 @@
 from unittest.mock import AsyncMock
 
 import pytest
-from surreal_commands import registry
+from sunrise_note.database.pg_commands import registry
 
 import commands
 import commands.embedding_commands as embedding_commands

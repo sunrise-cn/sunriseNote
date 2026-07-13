@@ -3,7 +3,7 @@ from typing import Any, Dict, Optional
 from fastapi import HTTPException
 from loguru import logger
 from pydantic import BaseModel
-from surreal_commands import get_command_status, submit_command
+from sunrise_note.database.pg_commands import get_command_status, submit_command
 
 from sunrise_note.domain.notebook import Notebook
 from sunrise_note.podcasts.models import EpisodeProfile, PodcastEpisode, SpeakerProfile

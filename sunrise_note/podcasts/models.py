@@ -2,7 +2,6 @@ from typing import Any, ClassVar, Dict, List, Optional, Tuple, Union
 
 from loguru import logger
 from pydantic import ConfigDict, Field, field_validator
-from surrealdb import RecordID
 
 from sunrise_note.database.repository import ensure_record_id, repo_query
 from sunrise_note.domain.base import ObjectModel
@@ -222,8 +221,8 @@ class PodcastEpisode(ObjectModel):
     outline: Optional[Dict[str, Any]] = Field(
         default_factory=dict, description="Generated outline"
     )
-    command: Optional[Union[str, RecordID]] = Field(
-        default=None, description="Link to surreal-commands job"
+    command: Optional[str] = Field(
+        default=None, description="Link to command-queue job"
     )
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -234,7 +233,7 @@ class PodcastEpisode(ObjectModel):
             return None
 
         try:
-            from surreal_commands import get_command_status
+            from sunrise_note.database.pg_commands import get_command_status
 
             status = await get_command_status(str(self.command))
             return status.status if status else "unknown"
@@ -247,7 +246,7 @@ class PodcastEpisode(ObjectModel):
             return {"status": None, "error_message": None}
 
         try:
-            from surreal_commands import get_command_status
+            from sunrise_note.database.pg_commands import get_command_status
 
             status = await get_command_status(str(self.command))
             if not status:
@@ -267,10 +266,10 @@ class PodcastEpisode(ObjectModel):
         return value
 
     def _prepare_save_data(self) -> dict:
-        """Override to ensure command field is always RecordID format for database"""
+        """Override to ensure command field is preserved as a string identifier."""
         data = super()._prepare_save_data()
 
-        # Ensure command field is RecordID format if not None
+        # command is stored as a plain string in PostgreSQL.
         if data.get("command") is not None:
             data["command"] = ensure_record_id(data["command"])
 

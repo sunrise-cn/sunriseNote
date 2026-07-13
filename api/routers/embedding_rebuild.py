@@ -1,6 +1,6 @@
 from fastapi import APIRouter, HTTPException
 from loguru import logger
-from surreal_commands import get_command_status
+from sunrise_note.database.pg_commands import get_command_status
 
 from api.command_service import CommandService
 from api.models import (

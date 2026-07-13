@@ -163,9 +163,11 @@ def ensure_record_id(value: Union[str, uuid.UUID, Any]) -> Any:
         return str(value)
     if isinstance(value, str) and ":" in value:
         prefix, rest = value.split(":", 1)
-        if get_model_by_table_name(prefix) is not None:
-            return rest
-        return value
+        # Preserve non-DB identifiers such as command:<uuid>; the "command"
+        # prefix happens to collide with the command queue table name.
+        if prefix == "command" or get_model_by_table_name(prefix) is None:
+            return value
+        return rest
     return value
 
 

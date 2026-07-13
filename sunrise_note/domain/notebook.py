@@ -5,7 +5,7 @@ from typing import Any, ClassVar, Dict, List, Literal, Optional, Tuple, Union
 
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-from surreal_commands import submit_command
+from sunrise_note.database.pg_commands import submit_command
 
 from sunrise_note.database.repository import ensure_record_id, repo_query
 from sunrise_note.domain.base import ObjectModel
@@ -387,7 +387,7 @@ class Source(ObjectModel):
             return None
 
         try:
-            from surreal_commands import get_command_status
+            from sunrise_note.database.pg_commands import get_command_status
 
             status = await get_command_status(str(self.command))
             return status.status if status else "unknown"
@@ -401,7 +401,7 @@ class Source(ObjectModel):
             return None
 
         try:
-            from surreal_commands import get_command_status
+            from sunrise_note.database.pg_commands import get_command_status
 
             status_result = await get_command_status(str(self.command))
             if not status_result:

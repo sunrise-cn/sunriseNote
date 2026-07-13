@@ -32,11 +32,12 @@
 
 ### 4. kimi-webbridge
 
-- **使用时机**：Phase 6 WebBridge 端到端验证。
+- **使用时机**：Phase 6 WebBridge 端到端验证，以及本次最终全面验证。
 - **处理方式**：
   - 使用 WebBridge daemon 在真实浏览器中打开 `http://localhost:3000`。
   - 完成笔记本列表、笔记本详情、来源上下文、聊天、搜索、笔记展示、模型设置等页面的真实交互验证。
   - 对 ProseMirror 编辑器使用 CDP `Input.insertText` 与 JavaScript 选择/点击组合完成输入；对普通 `<textarea>` 聊天输入使用 CDP 与 DOM 选择完成发送。
+  - 本次最终验证额外覆盖：笔记本创建、文本来源创建（三步向导）、笔记创建（InlineEdit + MarkdownEditor）、Notebook Chat、Source Chat、Ask/Search、Transformations 列表、Podcasts 列表、Sources 列表、Settings 保存、Models/API Keys 页面。
   - 截图保存至 `/my_doc/switch_pg/`。
 
 ### 5. systematic-debugging
@@ -52,7 +53,7 @@
 - **处理方式**：
   - 运行 `uv run pytest tests/ -q --tb=short`，确认 `192 passed`。
   - 调用 `/api/models/defaults`、`/api/chat/execute`、`/api/search` 验证核心链路。
-  - 通过 WebBridge 截图确认 UI 正常。
+  - 通过 WebBridge 真实浏览器交互验证全部用户场景，并截图确认 UI 正常。
 
 ### 7. subagent-driven-development（规划中）
 

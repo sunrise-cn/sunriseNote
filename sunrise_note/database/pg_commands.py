@@ -198,7 +198,11 @@ async def _execute_registered_command(
         if hasattr(fn, "__wrapped__"):
             fn = fn.__wrapped__
 
-        # Build input dataclass if the function expects one.
+        # Build input dataclass if the function expects one, then execute it.
+        # Construction errors are caught and we fall back to a kwargs call for
+        # backwards compatibility; execution errors must propagate to the outer
+        # handler so the command is recorded as failed rather than being masked
+        # by the fallback call.
         sig = inspect.signature(fn)
         params = list(sig.parameters.values())
         if params:
@@ -207,14 +211,14 @@ async def _execute_registered_command(
             if annotation is not inspect.Parameter.empty and isinstance(annotation, type):
                 try:
                     input_obj = annotation(**args)
-                    result = await fn(input_obj) if inspect.iscoroutinefunction(fn) else fn(input_obj)
                 except Exception as construct_err:
                     logger.warning(
                         f"Failed to construct {annotation.__name__} from args: {construct_err}. "
                         f"Falling back to kwargs call."
                     )
-                    # Fall through to direct kwargs call on mismatch.
                     result = await fn(**args) if inspect.iscoroutinefunction(fn) else fn(**args)
+                else:
+                    result = await fn(input_obj) if inspect.iscoroutinefunction(fn) else fn(input_obj)
             else:
                 result = await fn(**args) if inspect.iscoroutinefunction(fn) else fn(**args)
         else:

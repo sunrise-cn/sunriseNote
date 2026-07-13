@@ -230,11 +230,11 @@ async def repo_query(
         if result.returns_rows:
             rows = result.mappings().all()
         else:
-            # DML statements (UPDATE/DELETE/INSERT) used through this helper
-            # must be committed; otherwise the transaction rolls back when the
-            # connection is returned to the pool.
-            await conn.commit()
             rows = []
+        # Commit any pending transaction.  This is required for DML statements
+        # (UPDATE/DELETE/INSERT, including INSERT ... RETURNING) and harmless
+        # for SELECTs on a standalone connection.
+        await conn.commit()
     return parse_record_ids([dict(row) for row in rows])
 
 

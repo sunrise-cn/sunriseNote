@@ -39,7 +39,7 @@ make ruff        # 等价于 ruff check . --fix
 | `cp .env.example .env` | 创建本地开发环境变量文件 | 首次克隆项目 |
 | `cp .env.example docker.env` | 创建 Docker 开发环境变量文件 | 首次克隆项目 |
 | `uv sync` | 安装/同步 Python 依赖 | 首次安装、更新依赖后 |
-| `make database` | 仅启动 SurrealDB 容器 | 只想跑数据库时 |
+| `make database` | 仅启动 PostgreSQL + pgvector 容器 | 只想跑数据库时 |
 | `make start-all` | 一键启动 DB + API + Worker + 前端 | 日常开发 |
 | `make stop-all` | 停止所有本地服务与容器 | 结束开发 |
 | `make status` | 查看各服务运行状态 | 排查问题 |
@@ -65,14 +65,14 @@ make ruff        # 等价于 ruff check . --fix
 - **给谁用**：`make api`、`make worker`、`make start-all` 等直接通过 `uv run` 在宿主机运行 Python 进程时会读取此文件。
 - **关键字段**：
   - `SUNRISE_NOTE_ENCRYPTION_KEY`：必须修改，用于加密数据库存储的 AI 凭证。
-  - `SURREAL_URL`：本地开发时通常是 `ws://localhost:8000`。
+  - `POSTGRES_URL`：本地开发时通常是 `postgresql+asyncpg://postgres:postgres@localhost:5432/sunrise_note`。
   - 各类 `*_API_KEY`：可选，也可后续在 UI 中配置。
 
 ### `cp .env.example docker.env`
 
 - **作用**：生成 Docker Compose 使用的环境文件。
 - **给谁用**：`make dev`、`make full` 等会启动 Docker 容器，容器内通过 `env_file` 读取 `docker.env`。
-- **与 `.env` 的区别**：`docker.env` 中的 `SURREAL_URL` 应指向容器网络中的数据库地址，例如 `ws://surrealdb:8000/rpc`，而不是 `localhost`。
+- **与 `.env` 的区别**：`docker.env` 中的 `POSTGRES_URL` 应指向容器网络中的数据库地址，例如 `postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note`，而不是 `localhost`。
 - **注意**：根目录目前没有 `docker-compose.dev.yml`，`make dev` 会直接引用 `docker-compose.dev.yml`。如果该文件不存在，需要检查是否从 `examples/docker-compose-dev.yml` 复制过来。
 
 ---
@@ -102,7 +102,7 @@ make ruff        # 等价于 ruff check . --fix
 - **作用**：在 uv 管理的虚拟环境中运行指定命令，无需手动激活虚拟环境。
 - **示例**：
   - `uv run run_api.py`：启动 API。
-  - `uv run --env-file .env surreal-commands-worker --import-modules commands`：启动后台 worker 并加载 `.env`。
+  - `uv run --env-file .env pg-commands-worker --import-modules commands`：启动后台 worker 并加载 `.env`。
   - `uv run pytest tests/`：运行测试。
 
 ---
@@ -111,8 +111,8 @@ make ruff        # 等价于 ruff check . --fix
 
 ### `make database`
 
-- **实际执行**：`docker compose up -d surrealdb`
-- **作用**：仅在后台启动 SurrealDB 容器，端口为 `8000`。
+- **实际执行**：`docker compose -f examples/docker-compose-dev.yml up -d postgres`
+- **作用**：仅在后台启动 PostgreSQL + pgvector 容器，端口为 `5432`。
 - **适用场景**：
   - 只想单独跑数据库；
   - 想让数据库在会话之间保持运行，避免每次 `make start-all` 都重复启动。
@@ -121,7 +121,7 @@ make ruff        # 等价于 ruff check . --fix
 
 - **实际执行**：`uv run --env-file .env run_api.py`
 - **作用**：在宿主机启动 FastAPI 后端服务，端口 `5055`。
-- **前提**：SurrealDB 已启动，`.env` 配置正确。
+- **前提**：PostgreSQL + pgvector 已启动，`.env` 配置正确。
 
 ### `make frontend`
 
@@ -130,8 +130,8 @@ make ruff        # 等价于 ruff check . --fix
 
 ### `make worker`（等价于 `make worker-start`）
 
-- **实际执行**：`uv run --env-file .env surreal-commands-worker --import-modules commands`
-- **作用**：启动 surreal-commands 后台 worker，负责执行异步任务（如播客生成）。
+- **实际执行**：`uv run --env-file .env pg-commands-worker --import-modules commands`
+- **作用**：启动 pg_commands (PostgreSQL-backed command queue) 后台 worker，负责执行异步任务（如播客生成）。
 - **配套命令**：
   - `make worker-stop`：停止 worker 进程。
   - `make worker-restart`：重启 worker。
@@ -139,9 +139,9 @@ make ruff        # 等价于 ruff check . --fix
 ### `make start-all`
 
 - **作用**：一键按顺序启动完整开发栈：
-  1. `docker compose -f docker-compose.dev.yml up -d surrealdb`：启动 SurrealDB；
+  1. `docker compose -f examples/docker-compose-dev.yml up -d postgres`：启动 PostgreSQL + pgvector；
   2. `uv run run_api.py`：启动 API；
-  3. `uv run --env-file .env surreal-commands-worker --import-modules commands`：启动 worker；
+  3. `uv run --env-file .env pg-commands-worker --import-modules commands`：启动 worker；
   4. `cd frontend && npm run dev`：启动前端（会阻塞终端）。
 - **注意**：
   - 该命令会把 API 和 worker 放到后台，但前端 `npm run dev` 会占用当前终端。
@@ -151,7 +151,7 @@ make ruff        # 等价于 ruff check . --fix
 
 - **实际执行**：
   - `pkill -f "next dev"`
-  - `pkill -f "surreal-commands-worker"`
+  - `pkill -f "pg-commands-worker"`
   - `pkill -f "run_api.py"`
   - `pkill -f "uvicorn api.main:app"`
   - `docker compose down`
@@ -159,11 +159,11 @@ make ruff        # 等价于 ruff check . --fix
 
 ### `make status`
 
-- **作用**：检查 SurrealDB、API、Worker、Frontend 是否在运行。
+- **作用**：检查 PostgreSQL + pgvector、API、Worker、Frontend 是否在运行。
 - **输出示例**：
   ```text
   📊 Sunrise Note Service Status:
-  Database (SurrealDB):
+  Database (PostgreSQL + pgvector):
     ✅ Running
   API Backend:
     ✅ Running
@@ -304,9 +304,9 @@ make stop-all         # 结束开发
 
 - `.env` 用于宿主机直接运行（`make api`、`make worker`、`make start-all`）。
 - `docker.env` 用于 Docker Compose 运行（`make dev`、`make full`）。
-- 两者内容可能不同，尤其是 `SURREAL_URL`：
-  - `.env`：`SURREAL_URL=ws://localhost:8000`
-  - `docker.env`：`SURREAL_URL=ws://surrealdb:8000/rpc`
+- 两者内容可能不同，尤其是 `POSTGRES_URL`：
+  - `.env`：`POSTGRES_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/sunrise_note`
+  - `docker.env`：`POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note`
 
 ### Docker Compose 文件现状
 

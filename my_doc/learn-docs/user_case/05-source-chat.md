@@ -1,5 +1,8 @@
 # Use Case 05：Source Chat
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [04-notebook-chat.md](04-notebook-chat.md)，因为 Source Chat 和 Notebook Chat 很多概念相通，但 Source Chat 使用了 SSE 流式输出。
 
 **用户故事**：用户打开某个 Source 的详情页，在右侧 Chat 面板针对这个 Source 的内容提问，AI 流式地返回答案。用户可以让 AI 总结 Source、解释某个概念、或基于 Source 内容生成 insight。
@@ -54,7 +57,7 @@ data: {"type": "complete"}
 | 上下文构建 | ContextBuilder | 自动获取 Source + insights |
 | 模型供应 | provision_langchain_model | 动态选择模型 |
 | 历史持久化 | SqliteSaver | 保存多轮对话状态 |
-| 数据库 | SurrealDB | chat_session 表、refers_to 边 |
+| 数据库 | PostgreSQL + pgvector | chat_session 表、refers_to 边 |
 
 ---
 
@@ -734,7 +737,7 @@ useSourceChat.sendMessage()
 | 模型供应 | `sunrise_note/ai/provision.py` | `provision_langchain_model` | 10 ~ 61 |
 | Prompt 模板 | `prompts/source_chat/system.jinja` | system prompt | - |
 | ChatSession Domain | `sunrise_note/domain/notebook.py` | `ChatSession` | 679 ~ 693 |
-| refers_to 边 | `sunrise_note/database/migrations/8.surrealql` | refers_to 扩展 | 5 ~ 10 |
+| refers_to 边 | `sunrise_note/database/migrations_pg/versions/` | refers_to 扩展 | 5 ~ 10 |
 | SQLite Checkpoint | `sunrise_note/config.py` | `LANGGRAPH_CHECKPOINT_FILE` | 6 ~ 9 |
 
 ---

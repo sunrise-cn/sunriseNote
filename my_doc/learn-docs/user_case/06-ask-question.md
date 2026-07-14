@@ -1,5 +1,8 @@
 # Use Case 06：Ask 知识库问答
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [02-source-upload.md](02-source-upload.md)（理解 embedding）、[05-source-chat.md](05-source-chat.md)（理解 SSE 流式）。
 
 **用户故事**：用户在搜索页面切换到 Ask Tab，输入一个问题，选择 Strategy / Answer / Final Answer 三个模型，点击 Ask。AI 先制定搜索策略，然后并行搜索多个子问题，再综合生成最终答案，整个过程以流式方式展示。
@@ -36,7 +39,7 @@
 2. 在数据库中比较这个向量与 `source_embedding.embedding`、`note.embedding`、`source_insight.embedding` 的相似度。
 3. 返回最相似的若干条记录。
 
-SurrealDB 用 `vector::similarity::cosine(embedding, $query)` 计算余弦相似度。
+PostgreSQL + pgvector 用 `vector::similarity::cosine(embedding, $query)` 计算余弦相似度。
 
 ### 0.3 什么是引用溯源？
 
@@ -55,7 +58,7 @@ AI 回答中会标注 `[source:abc123]`、`[note:xyz789]`、`[source_insight:def
 | 向量搜索 | generate_embedding + fn::vector_search | 检索相关内容 |
 | 模型供应 | provision_langchain_model | 为三阶段选择不同模型 |
 | 提示词 | Jinja2 (ask/*.jinja) | 各阶段 prompt 模板 |
-| 数据库 | SurrealDB | source_embedding、note、source_insight |
+| 数据库 | PostgreSQL + pgvector | source_embedding、note、source_insight |
 
 ---
 
@@ -531,14 +534,14 @@ async def vector_search(
 **这里发生了什么？**
 
 1. 用 `generate_embedding(keyword)` 把搜索词转成向量。
-2. 调用 SurrealDB 函数 `fn::vector_search(...)`。
+2. 调用 PostgreSQL + pgvector 函数 `fn::vector_search(...)`。
 3. 返回最相关的 source_embedding、source_insight、note 记录。
 
 ---
 
 ### 第 11 棒：数据库向量搜索函数
 
-**文件位置**：`sunrise_note/database/migrations/9.surrealql`（第 4 ~ 66 行）
+**文件位置**：`sunrise_note/database/migrations_pg/versions/`（第 4 ~ 66 行）
 
 **关键代码**：
 
@@ -726,7 +729,7 @@ LangGraph ask.py
 | 中间答案 | `sunrise_note/graphs/ask.py` | `provide_answer` | 98 ~ 124 |
 | 最终答案 | `sunrise_note/graphs/ask.py` | `write_final_answer` | 127 ~ 143 |
 | 向量搜索 | `sunrise_note/domain/notebook.py` | `vector_search` | 738 ~ 768 |
-| 向量函数 | `sunrise_note/database/migrations/9.surrealql` | `fn::vector_search` | 4 ~ 66 |
+| 向量函数 | `sunrise_note/database/migrations_pg/versions/` | `fn::vector_search` | 4 ~ 66 |
 | Embedding 工具 | `sunrise_note/utils/embedding.py` | `generate_embedding` | 209 ~ 274 |
 | 流式结果组件 | `frontend/src/components/search/StreamingResponse.tsx` | `StreamingResponse` | 28 ~ 159 |
 | 高级模型对话框 | `frontend/src/components/search/AdvancedModelsDialog.tsx` | `AdvancedModelsDialog` | 31 ~ 105 |

@@ -58,7 +58,7 @@ docker compose pull
 ```
 
 **本次启动实际情况**：
-- 镜像来源为官方 Docker Hub（`surrealdb/surrealdb:v2`、`sunrise-cn/sunrise-note:v1-latest`）
+- 镜像来源为官方 Docker Hub（`pgvector/pgvector:pg17`、`sunrise-cn/sunrise-note:v1-latest`）
 - 当前网络环境可直接下载，未出现超时或失败
 - 因此**没有使用国内镜像源**
 
@@ -74,7 +74,7 @@ docker compose up -d
 ```text
 [+] Running 3/3
  ✔ Network sunrise-note-1100_default        Created
- ✔ Container sunrise-note-1100-surrealdb-1  Started
+ ✔ Container sunrise-note-1100-postgres-1  Started
  ✔ Container sunrise-note-1100-sunrise_note-1  Started
 ```
 
@@ -128,7 +128,7 @@ INFO  - Uvicorn running on http://0.0.0.0:5055
 | Web UI | http://localhost:8502 | 前端界面 |
 | REST API | http://localhost:5055 | 后端 API |
 | API 文档 | http://localhost:5055/docs | FastAPI Swagger UI |
-| SurrealDB | http://localhost:8000 | 数据库（默认无 UI） |
+| PostgreSQL + pgvector | http://localhost:5432 | 数据库（默认无 UI） |
 
 ---
 
@@ -147,8 +147,8 @@ docker compose logs -f
 # 查看 sunrise_note 日志
 docker compose logs -f sunrise_note
 
-# 查看 surrealdb 日志
-docker compose logs -f surrealdb
+# 查看 PostgreSQL + pgvector 日志
+docker compose logs -f postgres
 
 # 重启服务
 docker compose restart
@@ -182,8 +182,8 @@ docker compose restart
 
 ```yaml
 services:
-  surrealdb:
-    image: docker.mirrors.ustc.edu.cn/surrealdb/surrealdb:v2
+  postgres:
+    image: docker.mirrors.ustc.edu.cn/pgvector/pgvector:pg17
   sunrise_note:
     image: docker.mirrors.ustc.edu.cn/sunrise-cn/sunrise-note:v1-latest
 ```

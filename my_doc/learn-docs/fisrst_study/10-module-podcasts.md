@@ -1,5 +1,8 @@
 # Podcasts 模块
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 ## 1. 模块定位
 
 Podcasts 模块位于 `sunrise_note/podcasts/`，负责播客生成的**元数据模型与数据迁移**。它不直接执行音频合成（由 `commands/podcast_commands.py` 调用 `podcast-creator` 完成），但定义了：
@@ -88,7 +91,7 @@ sunrise_note/podcasts/
 
 **关键方法**：
 
-- `get_job_status()`：查询 surreal-commands 任务状态。
+- `get_job_status()`：查询 pg_commands (PostgreSQL-backed command queue) 任务状态。
 - `get_job_detail()`：返回状态和错误信息。
 
 ---
@@ -160,7 +163,7 @@ commands/podcast_commands.py → generate_podcast_command
 | 配置快照 | Episode/speaker profile 以 dict 保存，避免后续修改影响历史剧集 |
 | Model Registry 引用 | profile 字段引用 Model 记录，而非原始 provider/model 字符串 |
 | 凭证解析回退 | 无直接 Credential 时回退到 key_provider |
-| 任务关联 | PodcastEpisode.command 指向 surreal-commands 任务 |
+| 任务关联 | PodcastEpisode.command 指向 pg_commands (PostgreSQL-backed command queue) 任务 |
 | 幂等迁移 | migration.py 可安全重复执行 |
 
 ---
@@ -183,4 +186,4 @@ commands/podcast_commands.py → generate_podcast_command
 - **Commands**：`generate_podcast_command` 实际执行生成。
 - **Prompts**：使用 `podcast/outline.jinja` 和 `podcast/transcript.jinja`。
 - **API**：`podcast_service.py` 提交生成任务，`episode_profiles_service.py` 管理配置。
-- **Database**：所有模型持久化到 SurrealDB。
+- **Database**：所有模型持久化到 PostgreSQL + pgvector。

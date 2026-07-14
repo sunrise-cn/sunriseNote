@@ -1,5 +1,8 @@
 # Use Case 02：Source 上传与管理
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [01-notebook-crud.md](01-notebook-crud.md)，本用例会复用其中很多基础概念。
 
 **用户故事**：用户打开一个 Notebook，点击「Add Source」，选择上传一个 PDF 文件（或粘贴 URL、输入文本），提交后 Source 出现在列表中，状态从 `Processing...` 变成 `Completed`，之后这个 Source 的内容可以被搜索和聊天引用。
@@ -7,7 +10,7 @@
 这个用例是 Sunrise Note 从「普通笔记应用」迈向「AI 知识库」的关键一步。它涉及：
 
 - 文件上传与表单提交
-- 异步任务处理（surreal-commands）
+- 异步任务处理（pg_commands (PostgreSQL-backed command queue)）
 - 内容提取（content-core）
 - 文本切分（chunking）
 - 向量嵌入（embedding）
@@ -47,7 +50,7 @@ PDF、Word、网页、音频、视频里面都有内容，但格式不同。cont
 
 ### 0.5 图关系：source 和 notebook 怎么关联？
 
-在 Notebook CRUD 里我们知道了 SurrealDB 是图数据库。Source 和 Notebook 的关系通过 `reference` 这条「边」表示：
+在 Notebook CRUD 里我们知道了 PostgreSQL + pgvector 是图数据库。Source 和 Notebook 的关系通过 `reference` 这条「边」表示：
 
 ```
 source:abc123 --reference--> notebook:xyz789
@@ -68,11 +71,11 @@ source:abc123 --reference--> notebook:xyz789
 | 后端 | FastAPI | 接收上传请求 |
 | 后端校验 | Pydantic | 校验 SourceCreate |
 | 内容提取 | content-core | 从 PDF/URL/音视频提取文本 |
-| 异步任务 | surreal-commands | process_source, embed_source |
+| 异步任务 | pg_commands (PostgreSQL-backed command queue) | process_source, embed_source |
 | 工作流 | LangGraph | source_graph 编排提取→保存→转换流程 |
 | 向量嵌入 | embedding utils + embedding model | 生成文本向量 |
 | 文本切分 | chunking utils | 把长文本切小块 |
-| 数据库 | SurrealDB | 存 source、source_embedding、reference 边 |
+| 数据库 | PostgreSQL + pgvector | 存 source、source_embedding、reference 边 |
 | 文件系统 | ./data/uploads | 临时保存上传文件 |
 
 ---
@@ -483,7 +486,7 @@ async def repo_relate(source, relationship, target, data=None):
 
 1. `source.add_to_notebook(notebook_id)` 调用基类的 `relate`。
 2. `relate` 调用 `repo_relate`。
-3. `repo_relate` 执行 SurrealQL：`RELATE source:abc123->reference->notebook:xyz789`。
+3. `repo_relate` 执行 SQL：`RELATE source:abc123->reference->notebook:xyz789`。
 4. 数据库创建一条 `reference` 边，表示 source 属于 notebook。
 
 ---
@@ -559,13 +562,13 @@ class CommandService:
 
 **这里发生了什么？**
 
-- `CommandService` 是对 `surreal-commands` 库的薄封装。
+- `CommandService` 是对 `pg_commands (PostgreSQL-backed command queue)` 库的薄封装。
 - `submit_command` 向 `command` 表插入一条记录，任务进入队列。
 - 返回的 `command_id` 形如 `command:xxx`。
 
 ---
 
-### 第 12 棒：surreal-commands 调度 process_source
+### 第 12 棒：pg_commands (PostgreSQL-backed command queue) 调度 process_source
 
 **文件位置**：`commands/source_commands.py`（第 1 ~ 155 行）
 
@@ -647,7 +650,7 @@ async def process_source_command(input_data: SourceProcessingInput) -> SourcePro
 
 **这里发生了什么？**
 
-1. surreal-commands 调度器从队列中取出 `process_source` 任务。
+1. pg_commands (PostgreSQL-backed command queue) 调度器从队列中取出 `process_source` 任务。
 2. 加载用户选择的 transformations。
 3. 加载 source 记录。
 4. 调用 `source_graph.ainvoke(...)` 执行 LangGraph 工作流。
@@ -992,7 +995,7 @@ async def get_source_status(source_id: str):
 async def get_status(self) -> Optional[str]:
     if not self.command: return None
     try:
-        from surreal_commands import get_command_status
+        from pg_commands import get_command_status
         status = await get_command_status(str(self.command))
         return status.status if status else "unknown"
     except Exception as e:
@@ -1003,7 +1006,7 @@ async def get_status(self) -> Optional[str]:
 **这里发生了什么？**
 
 1. 后端根据 source.command 字段找到对应的 command 记录。
-2. 调用 `surreal-commands` 的 `get_command_status` 获取状态。
+2. 调用 `pg_commands (PostgreSQL-backed command queue)` 的 `get_command_status` 获取状态。
 3. 返回状态给前端。
 4. 状态值可能是：`new`、`queued`、`running`、`completed`、`failed`、`unknown`。
 
@@ -1094,7 +1097,7 @@ api/routers/sources.py::create_source()
         ├─ parse_source_form_data() 解析 FormData
         ├─ save_uploaded_file() 保存文件到 ./data/uploads
         ├─ Source(...) 创建初始记录
-        ├─ source.save() 写入 SurrealDB
+        ├─ source.save() 写入 PostgreSQL + pgvector
         ├─ source.add_to_notebook() 创建 reference 边
         ├─ CommandService.submit_command_job("process_source", ...)
         └─ 返回 SourceResponse(status="new", command_id=...)
@@ -1103,7 +1106,7 @@ api/routers/sources.py::create_source()
 前端收到响应，显示 "Processing..."
         │
         ▼
-surreal-commands worker 调度 process_source_command
+pg_commands (PostgreSQL-backed command queue) worker 调度 process_source_command
         │
         ▼
 source_graph.ainvoke()
@@ -1163,10 +1166,10 @@ embed_source_command 异步执行
 | Source 卡片 | `frontend/src/components/sources/SourceCard.tsx` | `SourceCard` | 125 ~ 178, 389 ~ 404 |
 | 状态接口 | `api/routers/sources.py` | `get_source_status` | 719 ~ 778 |
 | 重试接口 | `api/routers/sources.py` | `retry_source_processing` | 823 ~ 951 |
-| source 表 | `sunrise_note/database/migrations/1.surrealql` | source 定义 | 2 ~ 14 |
-| source_embedding 表 | `sunrise_note/database/migrations/1.surrealql` | source_embedding 定义 | 16 ~ 20 |
-| reference 边 | `sunrise_note/database/migrations/1.surrealql` | reference 定义 | 54 ~ 56 |
-| command 字段 | `sunrise_note/database/migrations/8.surrealql` | source.command | 12 |
+| source 表 | `sunrise_note/database/migrations_pg/versions/` | source 定义 | 2 ~ 14 |
+| source_embedding 表 | `sunrise_note/database/migrations_pg/versions/` | source_embedding 定义 | 16 ~ 20 |
+| reference 边 | `sunrise_note/database/migrations_pg/versions/` | reference 定义 | 54 ~ 56 |
+| command 字段 | `sunrise_note/database/migrations_pg/versions/` | source.command | 12 |
 
 ---
 
@@ -1180,7 +1183,7 @@ embed_source_command 异步执行
 | embedding | 把文本转成向量，实现语义搜索 |
 | source_embedding | 存储 source 切分后的文本块和对应向量 |
 | reference 边 | source 和 notebook 之间的图关系 |
-| surreal-commands | 异步任务队列，管理 process_source/embed_source 等任务 |
+| pg_commands (PostgreSQL-backed command queue) | 异步任务队列，管理 process_source/embed_source 等任务 |
 | LangGraph | 用图结构编排 content_process → save_source → transform_content 流程 |
 | Transformation | 对 source 内容执行自定义 AI 转换，生成 insight |
 

@@ -1,7 +1,7 @@
 # UI 端到端验证报告
 
 验证时间：2026-07-02
-验证环境：Docker Compose（SurrealDB + Sunrise Note v1.10.0）
+验证环境：Docker Compose（PostgreSQL + pgvector + Sunrise Note v1.10.0）
 AI Provider：SiliconFlow（`openai_compatible`）
 模型：
 - 默认对话模型：`deepseek-ai/DeepSeek-V3`

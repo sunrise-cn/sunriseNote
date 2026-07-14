@@ -1,5 +1,8 @@
 # Use Case 03：Note 创建与管理
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [01-notebook-crud.md](01-notebook-crud.md) 和 [02-source-upload.md](02-source-upload.md)。
 
 **用户故事**：用户在 Notebook 详情页点击「Write Note」，在弹窗里输入标题和内容，保存后 Note 出现在 Notebook 的 Notes 列表中。如果内容是 AI 生成的（比如从 Source Chat 保存），系统会自动给它生成一个标题。
@@ -53,8 +56,8 @@ AI Note 的内容通常来自：
 | 后端 | FastAPI | 接收 note CRUD 请求 |
 | 后端校验 | Pydantic | NoteCreate / NoteUpdate / NoteResponse |
 | AI 标题生成 | LangGraph (prompt.py) | 为 AI Note 自动生成标题 |
-| 异步任务 | surreal-commands | embed_note 异步生成向量 |
-| 数据库 | SurrealDB | note 表、artifact 边、note.embedding |
+| 异步任务 | pg_commands (PostgreSQL-backed command queue) | embed_note 异步生成向量 |
+| 数据库 | PostgreSQL + pgvector | note 表、artifact 边、note.embedding |
 
 ---
 
@@ -411,7 +414,7 @@ async def repo_relate(source, relationship, target, data=None):
 **这里发生了什么？**
 
 - `new_note.add_to_notebook(notebook_id)` 调用 `relate("artifact", notebook_id)`。
-- 执行 SurrealQL：`RELATE note:abc->artifact->notebook:xyz`。
+- 执行 SQL：`RELATE note:abc->artifact->notebook:xyz`。
 - 创建 `artifact` 边，表示 note 属于 notebook。
 
 ---
@@ -551,7 +554,7 @@ api/routers/notes.py::create_note()
 前端缓存失效 → useNotes 重新获取 → NotesColumn 刷新
         │
         ▼
-surreal-commands worker 执行 embed_note
+pg_commands (PostgreSQL-backed command queue) worker 执行 embed_note
         │
         ├─ generate_embedding(note.content)
         └─ UPDATE note SET embedding = $embedding
@@ -581,9 +584,9 @@ Note 可被搜索和聊天引用
 | Embedding 工具 | `sunrise_note/utils/embedding.py` | `generate_embedding` | 209 ~ 274 |
 | Source Chat 保存 | `frontend/src/components/source/MessageActions.tsx` | `handleSaveToNote` | 21 ~ 33 |
 | Ask 保存 | `frontend/src/components/search/SaveToNotebooksDialog.tsx` | `handleSave` | 46 ~ 69 |
-| note 表 | `sunrise_note/database/migrations/1.surrealql` | note 定义 | 34 ~ 42 |
-| note_type 字段 | `sunrise_note/database/migrations/2.surrealql` | note_type | 1 |
-| artifact 边 | `sunrise_note/database/migrations/1.surrealql` | artifact 定义 | 58 ~ 60 |
+| note 表 | `sunrise_note/database/migrations_pg/versions/` | note 定义 | 34 ~ 42 |
+| note_type 字段 | `sunrise_note/database/migrations_pg/versions/` | note_type | 1 |
+| artifact 边 | `sunrise_note/database/migrations_pg/versions/` | artifact 定义 | 58 ~ 60 |
 
 ---
 

@@ -1,5 +1,8 @@
 # Graphs 模块
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 ## 1. 模块定位
 
 Graphs 模块位于 `sunrise_note/graphs/`，基于 **LangGraph** 构建工作流编排。它定义了内容处理、聊天、问答、转换等 AI 驱动流程的状态机和节点函数。

@@ -1,5 +1,8 @@
 # 批判性评审：my_doc/learn-docs/system_desgin/gpt-QA.md
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 本文对 `gpt-QA.md` 中关于 NotebookLM 系统设计的回答进行批判性评审。评审标准：是否适合作为系统 design 面试答案、是否覆盖完整、技术细节是否可行、是否与真实生产系统对齐。
 
 ---
@@ -203,7 +206,7 @@ NotebookLM 用户上传的是研究资料，可能包含敏感信息。文档完
 | 增量 embedding | ❌ `embed_source` 全量删除重算 | 中 |
 | 分层 embedding | ❌ 只有 chunk embedding | 高 |
 | 冷热分层 | ❌ 无 | 高 |
-| 优先级队列 | ⚠️ surreal-commands 有队列但无优先级 | 中 |
+| 优先级队列 | ⚠️ pg_commands (PostgreSQL-backed command queue) 有队列但无优先级 | 中 |
 | 成本保护 | ❌ 无 quota/budget | 高 |
 | Fallback 到次级模型 | ⚠️ 仅 large_context 自动切换 | 中 |
 | BM25 fallback | ✅ `text_search` fallback 到 `vector_search` | 已做 |

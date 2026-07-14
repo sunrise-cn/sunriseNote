@@ -74,10 +74,10 @@ PLATFORMS := linux/amd64,linux/arm64
 
 ```makefile
 database:
-	docker compose up -d surrealdb
+	docker compose -f examples/docker-compose-dev.yml up -d postgres
 ```
 
-- **作用**：在后台启动 `surrealdb` 容器。
+- **作用**：在后台启动 `PostgreSQL + pgvector` 容器。
 - `-d`：后台运行（detached 模式）。
 
 #### `run` / `frontend`
@@ -282,12 +282,12 @@ full:
 worker: worker-start
 
 worker-start:
-	@echo "Starting surreal-commands worker..."
-	uv run --env-file .env surreal-commands-worker --import-modules commands
+	@echo "Starting pg_commands (PostgreSQL-backed command queue) worker..."
+	uv run --env-file .env pg-commands-worker --import-modules commands
 
 worker-stop:
-	@echo "Stopping surreal-commands worker..."
-	pkill -f "surreal-commands-worker" || true
+	@echo "Stopping pg_commands (PostgreSQL-backed command queue) worker..."
+	pkill -f "pg-commands-worker" || true
 
 worker-restart: worker-stop
 	@sleep 2
@@ -307,14 +307,14 @@ worker-restart: worker-stop
 ```makefile
 start-all:
 	@echo "🚀 Starting Sunrise Note (Database + API + Worker + Frontend)..."
-	@echo "📊 Starting SurrealDB..."
-	@docker compose -f docker-compose.dev.yml up -d surrealdb
+	@echo "📊 Starting PostgreSQL + pgvector..."
+	@docker compose -f examples/docker-compose-dev.yml up -d postgres
 	@sleep 3
 	@echo "🔧 Starting API backend..."
 	@uv run run_api.py &
 	@sleep 3
 	@echo "⚙️ Starting background worker..."
-	@uv run --env-file .env surreal-commands-worker --import-modules commands &
+	@uv run --env-file .env pg-commands-worker --import-modules commands &
 	@sleep 2
 	@echo "🌐 Starting Next.js frontend..."
 	@echo "✅ All services started!"
@@ -326,7 +326,7 @@ start-all:
 
 - **作用**：一键启动数据库、API、Worker 和前端。
 - **流程**：
-  1. 启动 SurrealDB（依赖 `docker-compose.dev.yml`）
+  1. 启动 PostgreSQL + pgvector（依赖 `docker-compose.dev.yml`）
   2. 等待 3 秒
   3. 后台启动 API
   4. 等待 3 秒
@@ -341,10 +341,10 @@ start-all:
 stop-all:
 	@echo "🛑 Stopping all Sunrise Note services..."
 	@pkill -f "next dev" || true
-	@pkill -f "surreal-commands-worker" || true
+	@pkill -f "pg-commands-worker" || true
 	@pkill -f "run_api.py" || true
 	@pkill -f "uvicorn api.main:app" || true
-	@docker compose down
+	@docker compose -f examples/docker-compose-dev.yml down
 	@echo "✅ All services stopped!"
 ```
 
@@ -356,12 +356,12 @@ stop-all:
 ```makefile
 status:
 	@echo "📊 Sunrise Note Service Status:"
-	@echo "Database (SurrealDB):"
-	@docker compose ps surrealdb 2>/dev/null || echo "  ❌ Not running"
+	@echo "Database (PostgreSQL + pgvector):"
+	@docker compose -f examples/docker-compose-dev.yml ps postgres 2>/dev/null || echo "  ❌ Not running"
 	@echo "API Backend:"
 	@pgrep -f "run_api.py\|uvicorn api.main:app" >/dev/null && echo "  ✅ Running" || echo "  ❌ Not running"
 	@echo "Background Worker:"
-	@pgrep -f "surreal-commands-worker" >/dev/null && echo "  ✅ Running" || echo "  ❌ Not running"
+	@pgrep -f "pg-commands-worker" >/dev/null && echo "  ✅ Running" || echo "  ❌ Not running"
 	@echo "Next.js Frontend:"
 	@pgrep -f "next dev" >/dev/null && echo "  ✅ Running" || echo "  ❌ Not running"
 ```

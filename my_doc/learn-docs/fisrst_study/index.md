@@ -1,5 +1,8 @@
 # Sunrise Note 1.10.0 学习指引
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 本目录包含对 **Sunrise Note 1.10.0** 项目的系统性学习笔记，覆盖系统架构、数据流动以及各核心模块的详细内容。
 
 ## 项目简介
@@ -13,7 +16,7 @@ Sunrise Note 是一个开源、隐私优先的 AI 研究助手，可作为 Googl
 - 多说话人播客生成
 - 自定义内容转换（Transformation）
 
-技术栈：Python + FastAPI + LangGraph + SurrealDB（后端），Next.js + React + TypeScript + Tailwind（前端）。
+技术栈：Python + FastAPI + LangGraph + PostgreSQL + pgvector（后端），Next.js + React + TypeScript + Tailwind（前端）。
 
 ---
 
@@ -28,7 +31,7 @@ Sunrise Note 是一个开源、隐私优先的 AI 研究助手，可作为 Googl
 | 5 | [Domain 模块](05-module-domain.md) | 核心业务模型：Notebook、Source、Note、Credential |
 | 6 | [Graphs 模块](06-module-graphs.md) | LangGraph 工作流：内容处理、聊天、问答、转换 |
 | 7 | [AI 模块](07-module-ai.md) | 多模型管理：ModelManager、凭证、模型发现与测试 |
-| 8 | [Database 模块](08-module-database.md) | SurrealDB 仓库层、迁移管理、异步连接 |
+| 8 | [Database 模块](08-module-database.md) | PostgreSQL + pgvector 仓库层、迁移管理、异步连接 |
 | 9 | [Commands 模块](09-module-commands.md) | 异步任务队列：嵌入、内容处理、播客生成 |
 | 10 | [Podcasts 模块](10-module-podcasts.md) | 播客生成：SpeakerProfile、EpisodeProfile、任务状态 |
 | 11 | [Prompts 模块](11-module-prompts.md) | Jinja2 提示词模板与多阶段提示链 |
@@ -54,7 +57,7 @@ Sunrise Note 是一个开源、隐私优先的 AI 研究助手，可作为 Googl
 | API 入口 | `api/main.py` | FastAPI 应用、生命周期、路由注册 |
 | 核心包 | `sunrise_note/__init__.py` | 后端核心模块 |
 | 配置与依赖 | `pyproject.toml` | Python 依赖、构建配置 |
-| Docker 部署 | `docker-compose.yml` | SurrealDB + Sunrise Note 服务编排 |
+| Docker 部署 | `docker-compose.yml` | PostgreSQL + pgvector + Sunrise Note 服务编排 |
 
 ---
 
@@ -64,7 +67,7 @@ Sunrise Note 是一个开源、隐私优先的 AI 研究助手，可作为 Googl
 - **Python 版本**：>=3.11,<3.13
 - **FastAPI 版本**：>=0.104.0
 - **Next.js 版本**：^16.2.6
-- **SurrealDB 镜像**：surrealdb/surrealdb:v2
+- **PostgreSQL + pgvector 镜像**：pgvector/pgvector:pg17
 
 ---
 

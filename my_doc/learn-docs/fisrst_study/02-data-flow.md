@@ -1,5 +1,8 @@
 # 数据流动
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 本文档通过几个典型用户场景，梳理 Sunrise Note 中数据从前端到后端、再到数据库与 AI 提供商的完整流动路径。
 
 ---
@@ -24,9 +27,9 @@ Service（api/*_service.py）
    ▼
 Domain Model / LangGraph Graph
    │
-   ├─► SurrealDB（持久化 + 向量搜索）
+   ├─► PostgreSQL + pgvector（持久化 + 向量搜索）
    ├─► AI Provider（LLM / Embedding / STT / TTS）
-   └─► Command Queue（surreal-commands，异步任务）
+   └─► Command Queue（pg_commands (PostgreSQL-backed command queue)，异步任务）
    │
    ▼
 响应返回 Frontend，更新 UI 状态
@@ -63,7 +66,7 @@ sunrise_note/domain/notebook.py  →  ObjectModel.save()
 sunrise_note/database/repository.py  →  repo_create("notebook", data)
     │
     ▼
-SurrealDB：INSERT INTO notebook {...}
+PostgreSQL + pgvector：INSERT INTO notebook {...}
 ```
 
 ### 2.3 关键点
@@ -106,7 +109,7 @@ api/sources_service.py
     │   repo_create("source", {...})
     │       │
     │       ▼
-    │   SurrealDB：INSERT INTO source {...}
+    │   PostgreSQL + pgvector：INSERT INTO source {...}
     │
     ├─► 建立 notebook → source 关系
     │       │
@@ -114,7 +117,7 @@ api/sources_service.py
     │   repo_relate(source_id, "reference", notebook_id)
     │       │
     │       ▼
-    │   SurrealDB：RELATE source:xxx -> reference -> notebook:xxx
+    │   PostgreSQL + pgvector：RELATE source:xxx -> reference -> notebook:xxx
     │
     └─► 提交异步处理命令
             │
@@ -172,7 +175,7 @@ sunrise_note/graphs/source.py  →  source_graph.ainvoke(...)
 
 - 文件上传使用 `multipart/form-data`，前端会移除 `Content-Type` 头让浏览器自动设置 boundary。
 - Source 创建后立即返回 UI，内容处理异步执行。
-- 嵌入通过 `surreal-commands` 异步队列完成。
+- 嵌入通过 `pg_commands (PostgreSQL-backed command queue)` 异步队列完成。
 - 处理失败会更新 Source 状态，用户可重试。
 
 ---
@@ -214,7 +217,7 @@ sunrise_note/graphs/ask.py  →  ask_graph.ainvoke(...)
     │   sunrise_note/domain/notebook.py  →  vector_search(term, ...)
     │       │
     │       ▼
-    │   SurrealDB：SELECT * FROM source WHERE embedding <|...|> ...
+    │   PostgreSQL + pgvector：SELECT * FROM source WHERE embedding <|...|> ...
     │
     ├─ 节点：query_process（每个搜索词并行）
     │       │
@@ -337,7 +340,7 @@ api/podcast_service.py
 
 ### 6.3 关键点
 
-- 播客生成是长时间任务，使用 `surreal-commands` 异步执行。
+- 播客生成是长时间任务，使用 `pg_commands (PostgreSQL-backed command queue)` 异步执行。
 - UI 通过 `GET /api/commands/{command_id}` 轮询任务状态。
 - 失败可通过 `POST /api/podcasts/episodes/{id}/retry` 重试。
 - 播客任务 `max_attempts=1`，避免失败时重复创建 episode 记录。
@@ -367,7 +370,7 @@ api/routers/credentials.py
     ├─ POST /api/credentials
     │       │
     │       ▼
-    │   Credential.save()  →  加密 api_key 后存入 SurrealDB
+    │   Credential.save()  →  加密 api_key 后存入 PostgreSQL + pgvector
     │
     ├─ POST /api/credentials/{id}/test
     │       │
@@ -429,7 +432,7 @@ api/routers/credentials.py
 ### 9.1 提交任务
 
 ```python
-from surreal_commands import submit_command
+from pg_commands import submit_command
 
 command_id = await submit_command("process_source", input_data)
 ```
@@ -459,9 +462,9 @@ GET /api/commands/{command_id}
 
 | 场景 | 同步/异步 | 关键模块 |
 |------|-----------|----------|
-| 创建笔记本 | 同步 | Frontend → API → Domain → SurrealDB |
-| 上传来源 | 异步 | Frontend → API → Domain → Command → Graph → SurrealDB + Embedding |
-| 语义搜索 | 同步（可流式） | Frontend → API → Graph → SurrealDB + LLM |
+| 创建笔记本 | 同步 | Frontend → API → Domain → PostgreSQL + pgvector |
+| 上传来源 | 异步 | Frontend → API → Domain → Command → Graph → PostgreSQL + pgvector + Embedding |
+| 语义搜索 | 同步（可流式） | Frontend → API → Graph → PostgreSQL + pgvector + LLM |
 | 笔记本聊天 | 同步（流式） | Frontend → API → Graph → SqliteSaver + LLM |
 | 生成播客 | 异步 | Frontend → API → Command → Graph → TTS → 音频文件 |
-| AI 配置 | 同步 | Frontend → API → AI → Credential/Model → SurrealDB |
+| AI 配置 | 同步 | Frontend → API → AI → Credential/Model → PostgreSQL + pgvector |

@@ -1,5 +1,8 @@
 # Use Case 04：Notebook Chat
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [01-notebook-crud.md](01-notebook-crud.md)、[02-source-upload.md](02-source-upload.md)、[03-note-management.md](03-note-management.md)。
 
 **用户故事**：用户打开一个 Notebook，在右侧 Chat 面板输入问题，AI 根据 Notebook 中用户选中的 Sources 和 Notes 回答。用户可以持续多轮对话，AI 会记住之前的聊天历史。
@@ -66,7 +69,7 @@ Notebook Chat 中，每个 Source/Note 有三种上下文模式：
 | 工作流 | LangGraph (chat.py) | 拼接 system prompt + messages，调用 LLM |
 | 模型供应 | provision_langchain_model | 根据 token 数动态选择模型 |
 | 历史持久化 | SqliteSaver | 把 LangGraph 状态保存到 SQLite |
-| 数据库 | SurrealDB | chat_session 表、refers_to 边 |
+| 数据库 | PostgreSQL + pgvector | chat_session 表、refers_to 边 |
 | Prompt | Jinja2 (chat/system.jinja) | system prompt 模板 |
 
 ---
@@ -661,7 +664,7 @@ memory = SqliteSaver(conn)
 
 ### 第 13 棒：ChatSession 数据库存储
 
-**文件位置**：`sunrise_note/database/migrations/3.surrealql`（第 1 ~ 7 行）
+**文件位置**：`sunrise_note/database/migrations_pg/versions/`（第 1 ~ 7 行）
 
 ```sql
 DEFINE TABLE IF NOT EXISTS chat_session SCHEMALESS;
@@ -671,7 +674,7 @@ TYPE RELATION
 FROM chat_session TO notebook;
 ```
 
-**文件位置**：`sunrise_note/database/migrations/8.surrealql`（第 5 ~ 10 行）
+**文件位置**：`sunrise_note/database/migrations_pg/versions/`（第 5 ~ 10 行）
 
 ```sql
 DEFINE TABLE OVERWRITE refers_to
@@ -757,8 +760,8 @@ useNotebookChat.sendMessage()
 | 模型供应 | `sunrise_note/ai/provision.py` | `provision_langchain_model` | 10 ~ 61 |
 | 提示词模板 | `prompts/chat/system.jinja` | system prompt | - |
 | ChatSession Domain | `sunrise_note/domain/notebook.py` | `ChatSession` | 679 ~ 693 |
-| chat_session 表 | `sunrise_note/database/migrations/3.surrealql` | chat_session 定义 | 1 ~ 7 |
-| refers_to 边 | `sunrise_note/database/migrations/8.surrealql` | refers_to 扩展 | 5 ~ 10 |
+| chat_session 表 | `sunrise_note/database/migrations_pg/versions/` | chat_session 定义 | 1 ~ 7 |
+| refers_to 边 | `sunrise_note/database/migrations_pg/versions/` | refers_to 扩展 | 5 ~ 10 |
 | SQLite 配置 | `sunrise_note/config.py` | `LANGGRAPH_CHECKPOINT_FILE` | 6 ~ 9 |
 
 ---

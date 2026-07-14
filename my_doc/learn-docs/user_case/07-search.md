@@ -1,5 +1,8 @@
 # Use Case 07：Search 全文/向量搜索
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [02-source-upload.md](02-source-upload.md)（理解 embedding）和 [06-ask-question.md](06-ask-question.md)（Ask 内部也调用了 vector_search）。
 
 **用户故事**：用户在搜索页面切换到 Search Tab，输入关键词，选择搜索类型（text/vector）和搜索范围（Sources/Notes），点击 Search，页面显示匹配结果列表。
@@ -33,7 +36,7 @@
 | 前端 | Next.js + React | Search Tab 界面 |
 | 前端数据 | TanStack Query | 发起搜索、缓存结果 |
 | 后端 | FastAPI | `/search` 端点 |
-| 数据库 | SurrealDB | 执行 fn::text_search / fn::vector_search |
+| 数据库 | PostgreSQL + pgvector | 执行 fn::text_search / fn::vector_search |
 | 全文索引 | BM25 + analyzer | 关键词匹配 |
 | 向量索引 | 向量字段 + 余弦相似度 | 语义搜索 |
 | Embedding | generate_embedding | vector search 时把查询词转成向量 |
@@ -206,14 +209,14 @@ async def text_search(
 
 **这里发生了什么？**
 
-1. 调用 SurrealDB 函数 `fn::text_search(...)`。
+1. 调用 PostgreSQL + pgvector 函数 `fn::text_search(...)`。
 2. 如果出现 `position overflow` 错误，自动 fallback 到 vector_search。
 
 ---
 
 ### 第 5 棒：数据库全文搜索函数
 
-**文件位置**：`sunrise_note/database/migrations/4.surrealql`（第 5 ~ 70 行）
+**文件位置**：`sunrise_note/database/migrations_pg/versions/`（第 5 ~ 70 行）
 
 **关键代码**（简化）：
 
@@ -361,10 +364,10 @@ api/routers/search.py::search_knowledge_base()
 | 后端 Router | `api/routers/search.py` | `search_knowledge_base` | 17 ~ 58 |
 | 全文搜索 | `sunrise_note/domain/notebook.py` | `text_search` | 696 ~ 735 |
 | 向量搜索 | `sunrise_note/domain/notebook.py` | `vector_search` | 738 ~ 768 |
-| 全文搜索函数 | `sunrise_note/database/migrations/4.surrealql` | `fn::text_search` | 5 ~ 70 |
-| 向量搜索函数 | `sunrise_note/database/migrations/9.surrealql` | `fn::vector_search` | 4 ~ 66 |
+| 全文搜索函数 | `sunrise_note/database/migrations_pg/versions/` | `fn::text_search` | 5 ~ 70 |
+| 向量搜索函数 | `sunrise_note/database/migrations_pg/versions/` | `fn::vector_search` | 4 ~ 66 |
 | 生成 embedding | `sunrise_note/utils/embedding.py` | `generate_embedding` | 209 ~ 274 |
-| 索引定义 | `sunrise_note/database/migrations/1.surrealql` | BM25 索引 | 64 ~ 72 |
+| 索引定义 | `sunrise_note/database/migrations_pg/versions/` | BM25 索引 | 64 ~ 72 |
 
 ---
 

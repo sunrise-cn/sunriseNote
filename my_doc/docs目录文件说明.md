@@ -43,7 +43,7 @@ docs/
 |---|---|---|
 | `index.md` | 安装方式总览：Docker Compose、单容器、源码、Windows 原生；系统要求 | `index.zh.md` |
 | `docker-compose.md` | Docker Compose 多容器安装详细步骤 | - |
-| `from-source.md` | 从源码安装：克隆、uv、SurrealDB、前后端启动 | `from-source.zh.md` |
+| `from-source.md` | 从源码安装：克隆、uv、PostgreSQL + pgvector、前后端启动 | `from-source.zh.md` |
 | `single-container.md` | 单容器安装（已弃用，v2 将移除） | - |
 | `windows-native.md` | Windows 原生安装（无 Docker/WSL） | - |
 
@@ -94,7 +94,7 @@ docs/
 | `index.md` | 配置总览 | - |
 | `advanced.md` | 高级配置与性能调优 | - |
 | `ai-providers.md` | 各 AI 提供商详细配置步骤 | - |
-| `database.md` | 数据库配置：SurrealDB 调优 | - |
+| `database.md` | 数据库配置：PostgreSQL + pgvector 调优 | - |
 | `environment-reference.md` | 完整环境变量参考 | - |
 | `local-stt.md` | 本地语音转文字配置 | - |
 | `local-tts.md` | 本地文字转语音配置 | - |

@@ -1,5 +1,8 @@
 # Sunrise Note 核心功能串讲导航
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 本目录按「用户功能（Use Case）」组织学习文档。每个文档会用一条完整的用户操作流程，把涉及的前端、后端、数据库、AI 技术逐个拆开讲解。
 
 阅读方式：**建议按顺序阅读**，因为后面的用例会复用前面已经讲过的基础概念。
@@ -36,8 +39,8 @@
 
 | 序号 | 文档 | 功能 | 一句话描述 | 关键技术 |
 |------|------|------|-----------|---------|
-| 1 | [01-notebook-crud.md](01-notebook-crud.md) | Notebook CRUD | 创建、查看、归档、删除笔记本 | Next.js, FastAPI, Pydantic, SurrealDB |
-| 2 | [02-source-upload.md](02-source-upload.md) | Source 上传与管理 | 上传文件/URL/文本，提取内容并生成可检索来源 | content-core, surreal-commands, embedding, chunking |
+| 1 | [01-notebook-crud.md](01-notebook-crud.md) | Notebook CRUD | 创建、查看、归档、删除笔记本 | Next.js, FastAPI, Pydantic, PostgreSQL + pgvector |
+| 2 | [02-source-upload.md](02-source-upload.md) | Source 上传与管理 | 上传文件/URL/文本，提取内容并生成可检索来源 | content-core, pg_commands (PostgreSQL-backed command queue), embedding, chunking |
 | 3 | [03-note-management.md](03-note-management.md) | Note 创建与管理 | 创建人工笔记或保存 AI 输出 | react-hook-form, LangGraph(prompt), embed_note |
 | 4 | [04-notebook-chat.md](04-notebook-chat.md) | Notebook Chat | 基于 Notebook 的 Source/Note 上下文与 AI 多轮对话 | LangGraph(chat), SqliteSaver, context builder |
 | 5 | [05-source-chat.md](05-source-chat.md) | Source Chat | 针对单个 Source 的内容进行聚焦式问答 | SSE 流式, LangGraph(source_chat), ContextBuilder |
@@ -103,8 +106,8 @@ code /Users/joshua/Documents/项目/sunriseNote
 | 后端 | FastAPI, Pydantic v2 | REST API、数据校验 |
 | 工作流 | LangGraph, LangChain | AI 流程编排 |
 | AI 接入 | Esperanto | 多供应商 AI 统一接入 |
-| 数据库 | SurrealDB | 文档 + 图数据库 |
-| 异步队列 | surreal-commands | 异步任务处理 |
+| 数据库 | PostgreSQL + pgvector | 文档 + 图数据库 |
+| 异步队列 | pg_commands (PostgreSQL-backed command queue) | 异步任务处理 |
 | 内容处理 | content-core | PDF/URL/音视频文本提取 |
 | 播客 | podcast-creator | 播客脚本和音频生成 |
 | 提示词 | ai-prompter (Jinja2) | 提示词模板渲染 |

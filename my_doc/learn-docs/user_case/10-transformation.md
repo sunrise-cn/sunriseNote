@@ -1,5 +1,8 @@
 # Use Case 10：Transformation 自定义 AI 转换
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [02-source-upload.md](02-source-upload.md)（理解 Source 异步处理）和 [09-ai-configuration.md](09-ai-configuration.md)（理解模型配置）。
 
 **用户故事**：用户打开 Transformations 页面，创建一个新的 Transformation，写一个 Prompt：「请把这段内容总结成 3 个要点」。然后用户在上传 Source 时选择这个 Transformation。Source 处理完成后，会自动多出一个 Insight：「3 个要点」。用户也可以在 Playground 里直接测试这个 Transformation。
@@ -47,8 +50,8 @@ Insights 会显示在 Source 详情页，也可以作为 Notebook Chat 的上下
 | 后端 | FastAPI | Transformation CRUD / 执行 |
 | 工作流 | LangGraph (transformation.py) | 渲染 prompt + 调用 LLM |
 | 提示词 | Jinja2 / ai-prompter | 渲染 transformation prompt |
-| 异步任务 | surreal-commands | create_insight / embed_insight |
-| 数据库 | SurrealDB | transformation、source_insight、default_prompts |
+| 异步任务 | pg_commands (PostgreSQL-backed command queue) | create_insight / embed_insight |
+| 数据库 | PostgreSQL + pgvector | transformation、source_insight、default_prompts |
 
 ---
 
@@ -159,7 +162,7 @@ class Transformation(ObjectModel):
     apply_default: bool
 ```
 
-**数据库表**：`sunrise_note/database/migrations/5.surrealql`（第 8 ~ 16 行）
+**数据库表**：`sunrise_note/database/migrations_pg/versions/`（第 8 ~ 16 行）
 
 ```sql
 DEFINE TABLE IF NOT EXISTS transformation SCHEMAFULL;
@@ -552,7 +555,7 @@ class DefaultPrompts(RecordModel):
 POST /transformations → Transformation.save()
         │
         ▼
-Transformation 保存到 SurrealDB
+Transformation 保存到 PostgreSQL + pgvector
         │
         ▼
 用户上传 Source，选中 Transformation
@@ -614,9 +617,9 @@ source_graph.ainvoke()
 | create_insight 命令 | `commands/embedding_commands.py` | `create_insight_command` | 731 ~ 820 |
 | embed_insight 命令 | `commands/embedding_commands.py` | `embed_insight_command` | 283 ~ 365 |
 | Transformation Domain | `sunrise_note/domain/transformation.py` | `Transformation/DefaultPrompts` | 1 ~ 21 |
-| transformation 表 | `sunrise_note/database/migrations/5.surrealql` | transformation 定义 | 8 ~ 16 |
-| source_insight 表 | `sunrise_note/database/migrations/1.surrealql` | source_insight 定义 | 22 ~ 26 |
-| default_prompts | `sunrise_note/database/migrations/5.surrealql` | 默认 prompts 记录 | 158 ~ 168 |
+| transformation 表 | `sunrise_note/database/migrations_pg/versions/` | transformation 定义 | 8 ~ 16 |
+| source_insight 表 | `sunrise_note/database/migrations_pg/versions/` | source_insight 定义 | 22 ~ 26 |
+| default_prompts | `sunrise_note/database/migrations_pg/versions/` | 默认 prompts 记录 | 158 ~ 168 |
 
 ---
 

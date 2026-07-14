@@ -1,5 +1,8 @@
 # Use Case 01：Notebook CRUD
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 本文是 [Sunrise Note 核心功能串讲](index.md) 的第一篇。如果你还不熟悉项目整体架构，建议先读 [index.md](index.md)。
 
 **用户故事**：用户在网页上点击「新建笔记本」→ 填写名字 → 提交 → 页面刷新出现新笔记本。
@@ -854,7 +857,7 @@ describe('Config Priority', () => {
 - 调用 AI 模型
 - 返回结果
 
-Sunrise Note 的后端主要用 **FastAPI** 框架，搭配 **Pydantic** 做数据校验，**SurrealDB** 做数据库。
+Sunrise Note 的后端主要用 **FastAPI** 框架，搭配 **Pydantic** 做数据校验，**PostgreSQL + pgvector** 做数据库。
 
 ---
 
@@ -1002,11 +1005,11 @@ class Notebook(ObjectModel):
 
 ---
 
-### 3.3 SurrealDB：既是文档库，又是图数据库
+### 3.3 PostgreSQL + pgvector：既是文档库，又是图数据库
 
 #### 它是什么？
 
-**SurrealDB** 是一个新型的数据库，兼具两种能力：
+**PostgreSQL + pgvector** 是一个新型的数据库，兼具两种能力：
 
 - **文档数据库**：像 MongoDB 一样存 JSON 风格的记录。
 - **图数据库**：像 Neo4j 一样存实体之间的关系。
@@ -1022,15 +1025,15 @@ Sunrise Note 里有很多关系：
 - 一个 Notebook 下有多个 Note
 - Source 和 Note 之间也可以有关联
 
-用 SurrealDB 的图能力查询这些关系非常方便。
+用 PostgreSQL + pgvector 的图能力查询这些关系非常方便。
 
 #### 生活化类比
 
-传统数据库像 Excel 表格，关系靠字段关联；SurrealDB 像一张思维导图，实体是节点，关系是连线，一眼就能看明白谁和谁相连。
+传统数据库像 Excel 表格，关系靠字段关联；PostgreSQL + pgvector 像一张思维导图，实体是节点，关系是连线，一眼就能看明白谁和谁相连。
 
 #### 在 Sunrise Note 中的作用
 
-创建笔记本时，数据最终写入 SurrealDB。查询笔记本列表时，会同时统计关联的 source 和 note 数量：
+创建笔记本时，数据最终写入 PostgreSQL + pgvector。查询笔记本列表时，会同时统计关联的 source 和 note 数量：
 
 ```python
 query = f"""
@@ -1066,11 +1069,11 @@ async def get_sources(self, include_full_text: bool = False) -> List["Source"]:
 - `artifact` 是 Note → Notebook 的关系边。
 - `<-reference.in` 表示「指向当前 notebook 的 reference 边的入点」，也就是关联的 source。
 - `repo_query` 是项目封装的数据库查询函数，位于 `sunrise_note/database/repository.py`。
-- `ensure_record_id` 把字符串 ID 转成 SurrealDB 的 `RecordID` 类型。
+- `ensure_record_id` 把字符串 ID 转成 PostgreSQL + pgvector 的 `UUID primary key` 类型。
 
 #### 一句话总结
 
-> **SurrealDB 是 Sunrise Note 的数据仓库，既存笔记本/来源/笔记这些记录，也存它们之间的图关系。**
+> **PostgreSQL + pgvector 是 Sunrise Note 的数据仓库，既存笔记本/来源/笔记这些记录，也存它们之间的图关系。**
 
 ---
 
@@ -1163,11 +1166,11 @@ LangGraph 把这些步骤变成可管理的图结构。
 | **content-core** | 提取 PDF、URL、音频、视频等内容的文本 |
 | **ai-prompter** | 用 Jinja2 模板渲染提示词 |
 | **podcast-creator** | 生成播客音频 |
-| **surreal-commands** | 异步任务队列，处理 Source 向量化、生成洞察、生成播客等耗时操作 |
+| **pg_commands (PostgreSQL-backed command queue)** | 异步任务队列，处理 Source 向量化、生成洞察、生成播客等耗时操作 |
 
 #### 一句话总结
 
-> **这些库各司其职：content-core 读内容、ai-prompter 写提示词、podcast-creator 做音频、surreal-commands 管异步任务。**
+> **这些库各司其职：content-core 读内容、ai-prompter 写提示词、podcast-creator 做音频、pg_commands (PostgreSQL-backed command queue) 管异步任务。**
 
 
 ---
@@ -1606,7 +1609,7 @@ async def save(self) -> None:
 
 ---
 
-### 第 8 棒：SurrealDB 持久化数据
+### 第 8 棒：PostgreSQL + pgvector 持久化数据
 
 **文件位置**：`sunrise_note/database/repository.py`（第 1 ~ 194 行）
 
@@ -1615,14 +1618,14 @@ async def save(self) -> None:
 ```python
 @asynccontextmanager
 async def db_connection():
-    db = AsyncSurreal(get_database_url())
+    db = asyncpg / SQLAlchemy(get_database_url())
     await db.signin({
-        "username": os.environ.get("SURREAL_USER"),
+        "username": os.environ.get("POSTGRES_USER"),
         "password": get_database_password(),
     })
     await db.use(
-        os.environ.get("SURREAL_NAMESPACE"),
-        os.environ.get("SURREAL_DATABASE")
+        os.environ.get("POSTGRES_DB"),
+        os.environ.get("POSTGRES_DB")
     )
     try:
         yield db
@@ -1673,8 +1676,8 @@ async def repo_query(
 
 1. `ObjectModel.save()` 调用 `repo_create("notebook", data)`。
 2. `repo_create` 去掉 `id` 字段（新记录不需要），加上 `created` 和 `updated` 时间戳。
-3. `db_connection()` 建立到 SurrealDB 的连接。
-4. `connection.insert("notebook", data)` 执行 SurrealDB 的 `INSERT` 操作，等价于：
+3. `db_connection()` 建立到 PostgreSQL + pgvector 的连接。
+4. `connection.insert("notebook", data)` 执行 PostgreSQL + pgvector 的 `INSERT` 操作，等价于：
 
 ```sql
 INSERT INTO notebook {
@@ -1687,7 +1690,7 @@ INSERT INTO notebook {
 ```
 
 5. 数据库返回新记录，包括自动生成的 ID，如 `notebook:abc123`。
-6. `parse_record_ids()` 把 SurrealDB 的 `RecordID` 对象转成字符串。
+6. `parse_record_ids()` 把 PostgreSQL + pgvector 的 `UUID primary key` 对象转成字符串。
 
 ---
 
@@ -1811,7 +1814,7 @@ export function useNotebooks(archived?: boolean) {
 4. React 检测到 `notebooks` 变化，重新渲染 `NotebooksPage`。
 5. `NotebookList` 组件拿到新的 `notebooks`，页面上出现新的笔记本卡片。
 
-> **注意**：这里的列表获取走的是 `api/routers/notebooks.py` 第 20 ~ 86 行的 `get_notebooks` 函数，它会用 SurrealQL 统计每个笔记本的 source_count 和 note_count。
+> **注意**：这里的列表获取走的是 `api/routers/notebooks.py` 第 20 ~ 86 行的 `get_notebooks` 函数，它会用 SQL 统计每个笔记本的 source_count 和 note_count。
 
 ---
 
@@ -1891,8 +1894,8 @@ useEffect(() => {
 | 请求/响应模型 | Pydantic | `api/models.py` | `NotebookCreate`, `NotebookResponse` | 7 ~ 28 |
 | 领域模型 | Pydantic | `sunrise_note/domain/notebook.py` | `Notebook` | 16 ~ 27 |
 | 保存逻辑 | Pydantic | `sunrise_note/domain/base.py` | `ObjectModel.save()` | 146 ~ 193 |
-| 数据库操作 | SurrealDB | `sunrise_note/database/repository.py` | `repo_create`, `db_connection` | 47 ~ 103 |
-| 列表查询 | FastAPI + SurrealDB | `api/routers/notebooks.py` | `get_notebooks` | 20 ~ 86 |
+| 数据库操作 | PostgreSQL + pgvector | `sunrise_note/database/repository.py` | `repo_create`, `db_connection` | 47 ~ 103 |
+| 列表查询 | FastAPI + PostgreSQL + pgvector | `api/routers/notebooks.py` | `get_notebooks` | 20 ~ 86 |
 | 读取列表 | TanStack Query | `frontend/src/lib/hooks/use-notebooks.ts` | `useNotebooks` | 9 ~ 14 |
 | Toast 提示 | sonner | `frontend/src/lib/hooks/use-toast.ts` | `useToast` | 10 ~ 25 |
 
@@ -1964,7 +1967,7 @@ useEffect(() => {
         │
         ▼
 ┌─────────────────────────────────────────┐
-│ SurrealDB 执行 INSERT                     │  sunrise_note/database/repository.py 第 85 ~ 103 行
+│ PostgreSQL + pgvector 执行 INSERT                     │  sunrise_note/database/repository.py 第 85 ~ 103 行
 │ 返回 notebook:abc123                     │
 └─────────────────────────────────────────┘
         │
@@ -2026,14 +2029,14 @@ useEffect(() => {
 | 前端测试 | vitest | 测试框架 | 自动化测试 |
 | 后端框架 | FastAPI | Python Web 框架 | 接收请求、路由分发、返回响应 |
 | 后端校验 | Pydantic v2 | 数据验证库 | 校验请求/响应数据 |
-| 数据库 | SurrealDB | 文档 + 图数据库 | 持久化存储笔记本和关系 |
+| 数据库 | PostgreSQL + pgvector | 文档 + 图数据库 | 持久化存储笔记本和关系 |
 | 后端日志 | loguru | 日志库 | 记录运行日志 |
 | AI 工作流 | LangChain / LangGraph | AI 流程编排 | 在 Source/Chat/Podcast 等复杂流程中启用 |
 | AI 接入 | Esperanto | 多提供商统一封装 | 对接 OpenAI、Ollama 等多家模型 |
 | 内容处理 | content-core | 内容提取 | 提取 PDF/URL 等文本 |
 | 提示词 | ai-prompter | Jinja2 模板 | 渲染提示词 |
 | 播客 | podcast-creator | 播客生成 | 生成播客音频 |
-| 异步队列 | surreal-commands | 任务队列 | 处理耗时异步任务 |
+| 异步队列 | pg_commands (PostgreSQL-backed command queue) | 任务队列 | 处理耗时异步任务 |
 
 ---
 

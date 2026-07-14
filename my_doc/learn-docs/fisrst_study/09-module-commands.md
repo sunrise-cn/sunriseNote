@@ -1,8 +1,11 @@
 # Commands 模块
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 ## 1. 模块定位
 
-Commands 模块位于 `commands/`，基于 **surreal-commands** 库定义异步任务处理器。它负责处理所有耗时较长的后台操作：
+Commands 模块位于 `commands/`，基于 **pg_commands (PostgreSQL-backed command queue)** 库定义异步任务处理器。它负责处理所有耗时较长的后台操作：
 
 - 来源内容处理。
 - 文本分块与向量嵌入。
@@ -121,7 +124,7 @@ commands/
 
 ### 3.4 示例命令（`example_commands.py`）
 
-用于测试 surreal-commands 的示例：
+用于测试 pg_commands (PostgreSQL-backed command queue) 的示例：
 
 - `process_text_command`：文本转换（uppercase/lowercase/reverse/word_count）。
 - `analyze_data_command`：数值聚合。
@@ -130,10 +133,10 @@ commands/
 
 ## 4. 命令装饰器模式
 
-所有命令使用 `surreal_commands` 的 `@command` 装饰器：
+所有命令使用 `pg_commands` 的 `@command` 装饰器：
 
 ```python
-from surreal_commands import command
+from pg_commands import command
 from pydantic import BaseModel
 
 class SourceProcessingInput(BaseModel):
@@ -166,7 +169,7 @@ async def process_source_command(input_data: SourceProcessingInput) -> SourcePro
 Domain 模型中常见的提交方式：
 
 ```python
-from surreal_commands import submit_command
+from pg_commands import submit_command
 
 command_id = await submit_command("embed_note", {"note_id": note_id})
 ```

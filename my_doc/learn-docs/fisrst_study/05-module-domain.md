@@ -1,11 +1,14 @@
 # Domain 模块
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 ## 1. 模块定位
 
 Domain 模块位于 `sunrise_note/domain/`，是 Sunrise Note 的**核心业务模型层**。它定义了笔记本、来源、笔记、凭证等业务实体，并封装了：
 
 - 数据模型的字段与校验规则。
-- 与 SurrealDB 的异步持久化逻辑。
+- 与 PostgreSQL + pgvector 的异步持久化逻辑。
 - 实体之间的关系导航。
 - 向量嵌入的触发逻辑。
 - 搜索函数（全文搜索与语义搜索）。
@@ -214,7 +217,7 @@ AI 模型记录：
 
 全文关键字搜索：
 
-- 使用 SurrealDB `search::highlight`。
+- 使用 PostgreSQL + pgvector `search::highlight`。
 - 遇到 "position overflow" 大文本/多字节问题时回退到 `vector_search()`。
 - 两者都失败则抛出 `DatabaseOperationError`，不静默返回空列表。
 
@@ -246,7 +249,7 @@ AI 模型记录：
 - `ObjectModel.get()` 多态解析依赖所有子类被导入，否则可能失败。
 - `Note.save()` 会自动提交嵌入命令，但 `Source.save()` 不会，必须显式调用 `vectorize()`。
 - `Source.add_insight()` 会创建 `SourceInsight` 并异步嵌入。
-- 关系字符串必须与 SurrealDB schema 一致：`reference`、`artifact`、`refers_to`。
+- 关系字符串必须与 PostgreSQL + pgvector schema 一致：`reference`、`artifact`、`refers_to`。
 - `DefaultModels.get_instance()` 不缓存，每次都从数据库读取。
 
 ---
@@ -256,5 +259,5 @@ AI 模型记录：
 - **Database**：Domain 模型调用 `repository.py` 进行 CRUD。
 - **AI**：`ObjectModel.save()` 集成 `ModelManager` 进行嵌入；`DefaultModels` 由 AI 模块使用。
 - **Graphs**：Source、Notebook、Note 作为工作流状态的一部分被传递。
-- **Commands**：Source/Note 的嵌入、洞察创建通过 `surreal_commands` 异步执行。
+- **Commands**：Source/Note 的嵌入、洞察创建通过 `pg_commands` 异步执行。
 - **API**：Service 层大量操作 Domain 模型。

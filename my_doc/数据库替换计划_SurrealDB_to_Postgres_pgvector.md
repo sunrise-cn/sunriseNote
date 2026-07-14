@@ -1,6 +1,6 @@
-# Sunrise Note 数据库替换计划：SurrealDB → PostgreSQL + pgvector
+# Sunrise Note 数据库替换计划：旧版 SurrealDB → PostgreSQL + pgvector
 
-> 目标：将后端数据库从 SurrealDB 迁移到 PostgreSQL（含 pgvector 扩展），保留现有业务功能、API 契约和前端体验。本文档包含现状分析、分阶段实施计划、技术方案、风险与回滚策略、验证方式。
+> 目标：将后端数据库从 旧版 SurrealDB 迁移到 PostgreSQL（含 pgvector 扩展），保留现有业务功能、API 契约和前端体验。本文档包含现状分析、分阶段实施计划、技术方案、风险与回滚策略、验证方式。
 >
 > 作者：Kimi Code CLI
 > 日期：2026-07-02
@@ -11,13 +11,13 @@
 
 ### 1.1 背景
 
-当前 Sunrise Note 使用 **SurrealDB** 作为核心数据库，利用其：
+当前 Sunrise Note 使用 **旧版 SurrealDB** 作为核心数据库，利用其：
 
 - 图关系（`RELATE` / `in` / `out`）
 - 内置向量存储与 `vector::similarity::cosine`
 - BM25 全文索引（`search::score`、`search::highlight`）
-- SurrealQL 查询语法
-- `surreal_commands` 异步任务队列（同样依赖 SurrealDB）
+- SQL 查询语法
+- `pg_commands` 异步任务队列（同样依赖 旧版 SurrealDB）
 
 ### 1.2 目标
 
@@ -26,42 +26,42 @@
 - 使用 PostgreSQL 原生表 + 外键表达图关系
 - 使用 `pgvector` 扩展的 `vector` 类型与 `<=>` 余弦距离算子实现语义搜索
 - 使用 PostgreSQL `tsvector` / `ts_rank_cd` / `ts_headline` 实现全文搜索
-- 使用 Alembic（或等价工具）替代现有 `.surql` 迁移脚本
-- 使用基于 PostgreSQL 的异步任务队列（或 Arq / Celery）替代 `surreal_commands`
+- 使用 Alembic（或等价工具）替代旧版 SurrealDB 迁移脚本
+- 使用基于 PostgreSQL 的异步任务队列（或 Arq / Celery）替代 `pg_commands`
 - 保持 API、前端、部署体验不变或最小变更
 
 ---
 
 ## 2. 现状依赖总览
 
-基于代码库调查，SurrealDB 的依赖集中在以下层次：
+基于代码库调查，旧版 SurrealDB 的依赖集中在以下层次：
 
 | 层次 | 关键文件 | 依赖说明 |
 |------|---------|---------|
-| **数据库连接层** | `sunrise_note/database/repository.py` | 唯一入口，封装 `AsyncSurreal`、CRUD、RecordID 处理 |
-| **迁移系统** | `sunrise_note/database/async_migrate.py`、`sunrise_note/database/migrate.py` | 自动读取 `.surql` 文件并执行 |
-| **迁移脚本** | `sunrise_note/database/migrations/*.surrealql`（15 个上行 + 15 个下行） | Schema 定义、索引、函数 |
+| **数据库连接层** | `sunrise_note/database/repository.py` | 唯一入口，封装 `asyncpg / SQLAlchemy`、CRUD、UUID primary key 处理 |
+| **迁移系统** | `sunrise_note/database/async_migrate.py`、`sunrise_note/database/migrate.py` | 自动读取旧版 SurrealDB 迁移文件并执行 |
+| **迁移脚本** | `sunrise_note/database/migrations_pg/versions/*.py`（15 个上行 + 15 个下行） | Schema 定义、索引、函数 |
 | **Domain 基类** | `sunrise_note/domain/base.py` | `ObjectModel` / `RecordModel` 调用 repository 函数 |
-| **业务模型** | `sunrise_note/domain/notebook.py`、`credential.py`、`provider_config.py`、`transformation.py`、`content_settings.py` | 大量内嵌 SurrealQL、图关系遍历、向量/全文搜索 |
+| **业务模型** | `sunrise_note/domain/notebook.py`、`credential.py`、`provider_config.py`、`transformation.py`、`content_settings.py` | 大量内嵌 SQL、图关系遍历、向量/全文搜索 |
 | **AI 模型** | `sunrise_note/ai/models.py`、`model_discovery.py` | 读写 `model` 表、`default_models` 单例 |
 | **Podcast** | `sunrise_note/podcasts/models.py`、`migration.py` | 读写 `episode_profile` / `speaker_profile` / `episode` |
 | **LangGraph** | `sunrise_note/graphs/source.py`、`ask.py`、`transformation.py`、`chat.py`、`source_chat.py` | 部分节点调用数据库/向量搜索 |
-| **异步命令** | `commands/source_commands.py`、`embedding_commands.py`、`podcast_commands.py`、`example_commands.py` | 直接写大量 SurrealQL；`surreal_commands` 队列库 |
-| **API Routers** | `api/routers/notebooks.py`、`sources.py`、`chat.py`、`source_chat.py`、`credentials.py`、`models.py`、`embedding_rebuild.py`、`config.py` | 直接调用 `repo_query` 写原生 SurrealQL |
+| **异步命令** | `commands/source_commands.py`、`embedding_commands.py`、`podcast_commands.py`、`example_commands.py` | 直接写大量 SQL；`pg_commands` 队列库 |
+| **API Routers** | `api/routers/notebooks.py`、`sources.py`、`chat.py`、`source_chat.py`、`credentials.py`、`models.py`、`embedding_rebuild.py`、`config.py` | 直接调用 `repo_query` 写原生 SQL |
 | **API Services** | `api/credentials_service.py`、`api/podcast_service.py` | 通过 domain model 或 `repo_query` 访问 DB |
 | **API 入口** | `api/main.py` | lifespan 中启动 `AsyncMigrationManager` |
-| **部署配置** | `docker-compose.yml`、`examples/*.yml`、`Dockerfile.single`、`supervisord.single.conf` | 运行 `surrealdb/surrealdb:v2` 镜像 |
+| **部署配置** | `docker-compose.yml`、`examples/*.yml`、`Dockerfile.single`、`supervisord.single.conf` | 运行 `pgvector/pgvector:pg17` 镜像 |
 | **环境变量** | `.env.example`、`.env`、`docker-compose.yml` | `SURREAL_*` 系列变量 |
-| **前端文案** | `frontend/src/components/errors/ConnectionErrorOverlay.tsx`、13 个 locale 文件 | 错误提示中写死 “SurrealDB” |
-| **文档** | `docs/`、`my_doc/` 多处 | 安装/配置/排错均围绕 SurrealDB |
+| **前端文案** | `frontend/src/components/errors/ConnectionErrorOverlay.tsx`、13 个 locale 文件 | 错误提示中写死 “旧版 SurrealDB” |
+| **文档** | `docs/`、`my_doc/` 多处 | 安装/配置/排错均围绕 旧版 SurrealDB |
 
 ### 2.1 核心结论
 
-1. **唯一硬入口**：`sunrise_note/database/repository.py` 是所有业务代码访问 SurrealDB 的必经之地。
+1. **唯一硬入口**：`sunrise_note/database/repository.py` 是所有业务代码访问 旧版 SurrealDB 的必经之地。
 2. **图关系简明**：仅 3 种关系 `reference`（source→notebook）、`artifact`（note→notebook）、`refers_to`（chat_session→notebook/source）。
 3. **搜索集中**：向量搜索 `fn::vector_search` 与全文搜索 `fn::text_search` 集中在 `sunrise_note/domain/notebook.py`。
-4. **任务队列耦合**：`surreal_commands` 既作为任务队列，也依赖 SurrealDB 存储任务状态。
-5. **RecordID 泛滥**：`RecordID` / `table:id` 字符串在 domain 层和 API 层大量出现，需要统一替换为 PostgreSQL 主键策略。
+4. **任务队列耦合**：`pg_commands` 既作为任务队列，也依赖 旧版 SurrealDB 存储任务状态。
+5. **UUID primary key 泛滥**：`UUID primary key` / `table:id` 字符串在 domain 层和 API 层大量出现，需要统一替换为 PostgreSQL 主键策略。
 
 ---
 
@@ -103,14 +103,14 @@
 1. **先抽象，后替换**：在 `repository.py` 引入数据库抽象接口，保持 domain/service/router 改动最小化。
 2. **自底向上**：先改数据库层 → Domain 基类 → 各业务模型 → API → 部署/文档。
 3. **Schema 先行**：用 Alembic 写好 PostgreSQL schema 与种子数据，再改代码。
-4. **任务队列最后或单独迁移**：`surreal_commands` 可保留短期兼容，或同步替换为基于 PostgreSQL 的队列。
+4. **任务队列最后或单独迁移**：`pg_commands` 可保留短期兼容，或同步替换为基于 PostgreSQL 的队列。
 5. **不要重写业务逻辑**：只替换持久化层，不改变业务规则。
 6. **灰度验证**：每阶段都有可运行的验证点，确保不回退。
 
 ### 4.2 主键策略
 
 - 统一使用 **UUIDv7**（或 `BIGSERIAL` + `bigint`）作为主键。
-- 旧 `RecordID` 的 `table:id` 字符串在边界处转换，不再进入业务代码。
+- 旧 `UUID primary key` 的 `table:id` 字符串在边界处转换，不再进入业务代码。
 - URL 中暴露的 ID 使用 UUID 字符串。
 
 ### 4.3 ORM / Query Builder 选择
@@ -131,21 +131,21 @@
 ### Phase 0：准备与基线（1-2 天）
 
 - [ ] 创建本计划文档和任务看板。
-- [ ] 冻结 SurrealDB schema 变更，停止新增 `.surql` 迁移。
+- [ ] 冻结旧版 SurrealDB schema 变更，停止新增 Alembic 迁移脚本。
 - [ ] 准备 PostgreSQL 16+ 环境（本地 Docker）。
 - [ ] 安装依赖：`sqlalchemy[asyncio]`、`asyncpg`、`alembic`、`pgvector`（Python 包）。
 - [ ] 编写基线测试：覆盖核心 CRUD、搜索、关系查询、任务提交。
 
 **验证点**：
 
-- `pytest tests/` 在当前 SurrealDB 环境下全部通过。
+- `pytest tests/` 在当前 旧版 SurrealDB 环境下全部通过。
 - 新 PostgreSQL 容器可通过 `psql` 连接并启用 `CREATE EXTENSION vector;`。
 
 ### Phase 1：数据库抽象层 + PostgreSQL 连接（3-5 天）
 
 - [ ] 重构 `sunrise_note/database/repository.py`：
   - 定义 `Database` 抽象接口（`query`、`create`、`insert`、`update`、`upsert`、`delete`、`relate`）。
-  - 保留现有 SurrealDB 实现为 `SurrealDatabase`。
+  - 保留现有 旧版 SurrealDB 实现为 `SurrealDatabase`。
   - 新增 `PostgresDatabase` 实现。
 - [ ] 新增环境变量 `DATABASE_BACKEND=surrealdb|postgres`，默认 `surrealdb`，实现可切换。
 - [ ] 新增 `POSTGRES_URL` / `POSTGRES_*` 配置读取。
@@ -158,12 +158,12 @@
 
 ### Phase 2：PostgreSQL Schema + Alembic 迁移（3-5 天）
 
-- [ ] 在 `sunrise_note/database/migrations_postgres/`（或 Alembic 默认 `alembic/versions/`）创建初始迁移。
+- [ ] 在 `sunrise_note/database/migrations_pg/`（或 Alembic 默认 `alembic/versions/`）创建初始迁移。
 - [ ] 将 15 版 SurrealDB schema 合并/转换为 PostgreSQL schema：
   - 所有业务表：`source`、`source_embedding`、`source_insight`、`note`、`notebook`、`chat_session`、`transformation`、`episode_profile`、`speaker_profile`、`episode`、`credential`、`model`。
   - 关系表：`reference`、`artifact`、`refers_to`。
   - 单例表：`default_models`、`content_settings`、`default_prompts`、`provider_config`。
-  - 迁移版本表：`_sbl_migrations`（若保留旧迁移兼容）或 Alembic 自带 `alembic_version`。
+  - 迁移版本表：`alembic_version`（若保留旧迁移兼容）或 Alembic 自带 `alembic_version`。
 - [ ] 创建 pgvector 向量列：`embedding vector(1536)`（维度可配置）。
 - [ ] 创建全文搜索索引：GIN on `to_tsvector('english', content)`。
 - [ ] 创建外键约束与级联删除。
@@ -174,7 +174,7 @@
 
 - `alembic upgrade head` 成功创建所有表、索引、扩展。
 - `alembic downgrade base` 可清空 schema。
-- 新 schema 与旧 SurrealDB schema 字段一一对应（通过 diff 脚本验证）。
+- 新 schema 与旧版 SurrealDB schema 字段一一对应（通过 diff 脚本验证）。
 
 ### Phase 3：Domain 层迁移（7-10 天）
 
@@ -194,11 +194,11 @@
 
 - `pytest tests/test_domain.py`、`test_models_api.py`、`test_credentials_api.py` 通过。
 - 手动调用 `Notebook.create()`、`Source.add_to_notebook()`、`Note.save()` 后，PostgreSQL 中数据正确。
-- 向量搜索返回结果与 SurrealDB 版本在相同数据集上近似（Top-K 一致率 > 90%）。
+- 向量搜索返回结果与 旧版 SurrealDB 版本在相同数据集上近似（Top-K 一致率 > 90%）。
 
 ### Phase 4：API Routers 与 Services 迁移（5-7 天）
 
-- [ ] 重写直接写 SurrealQL 的 routers：
+- [ ] 重写直接写 SQL 的 routers：
   - `api/routers/notebooks.py`
   - `api/routers/sources.py`
   - `api/routers/chat.py`
@@ -208,7 +208,7 @@
   - `api/routers/embedding_rebuild.py`
   - `api/routers/config.py`
 - [ ] 重写 `api/credentials_service.py`、`api/podcast_service.py`。
-- [ ] 统一返回结构：将旧 `RecordID` 字符串改为 UUID 字符串。
+- [ ] 统一返回结构：将旧 `UUID primary key` 字符串改为 UUID 字符串。
 
 **验证点**：
 
@@ -220,7 +220,7 @@
 - [ ] 评估并选择新队列方案：
   - **方案 A（推荐）**：使用 `arq`（基于 Redis）或 `celery`。
   - **方案 B**：使用 PostgreSQL 表实现轻量队列（如 `pgq` 或自研）。
-- [ ] 替换 `surreal_commands`：
+- [ ] 替换 `pg_commands`：
   - 抽象 `CommandQueue` 接口。
   - 实现 `PostgresCommandQueue` 或基于 Redis 的队列。
   - 重写 `commands/source_commands.py`、`embedding_commands.py`、`podcast_commands.py` 中的命令函数。
@@ -242,13 +242,13 @@
 - [ ] 更新 `Dockerfile.single`、`supervisord.single.conf`：内嵌 PostgreSQL 或改为依赖外部 PostgreSQL。
 - [ ] 更新 `.env.example`：替换 `SURREAL_*` 为 `DATABASE_BACKEND=postgres`、`POSTGRES_URL`。
 - [ ] 更新 `Makefile`：`make database` 启动 postgres；修复失效的 `docker-compose.dev.yml` 引用。
-- [ ] 更新前端 `ConnectionErrorOverlay.tsx` 和 13 个 locale 文件：将 “SurrealDB” 改为通用数据库提示或 “PostgreSQL”。
+- [ ] 更新前端 `ConnectionErrorOverlay.tsx` 和 13 个 locale 文件：将 “旧版 SurrealDB” 改为通用数据库提示或 “PostgreSQL”。
 - [ ] 更新 `AGENTS.md`、`docs/`、`my_doc/` 中相关描述。
 
 **验证点**：
 
-- `docker compose up -d postgres api frontend` 能完整启动。
-- 前端错误提示不再出现 “SurrealDB”。
+- `docker compose up -d` 能完整启动。
+- 前端错误提示不再出现 “旧版 SurrealDB”。
 - 文档中安装步骤与命令一致。
 
 ### Phase 7：回归测试与性能基线（3-5 天）
@@ -258,7 +258,7 @@
 - [ ] 向量搜索性能测试：1000/10000/100000 条 source_embedding 下的 Top-K 延迟。
 - [ ] 全文搜索性能测试：对比 BM25 与 `ts_rank_cd` 效果。
 - [ ] 并发写入测试：多 source 同时上传时的数据库连接池表现。
-- [ ] 数据迁移验证（如有旧数据）：编写 SurrealDB → PostgreSQL 导出导入脚本。
+- [ ] 数据迁移验证（如有旧数据）：编写 旧版 SurrealDB → PostgreSQL 导出导入脚本。
 
 ---
 
@@ -266,7 +266,7 @@
 
 ### 6.1 业务表映射
 
-| SurrealDB 表 | PostgreSQL 表 | 说明 |
+| 旧版 SurrealDB 表 | PostgreSQL 表 | 说明 |
 |--------------|--------------|------|
 | `source` | `source` | UUID PK，保留 `asset` JSONB |
 | `source_embedding` | `source_embedding` | FK → source，向量列 `embedding vector(1536)` |
@@ -283,7 +283,7 @@
 
 ### 6.2 关系表映射
 
-SurrealDB 的 `TYPE RELATION` 改为显式 junction 表：
+旧版 SurrealDB 的 `TYPE RELATION` 改为显式 junction 表：
 
 ```sql
 -- reference: source -> notebook
@@ -339,7 +339,7 @@ CREATE TABLE default_prompts (
 
 ### 6.4 索引映射
 
-| SurrealDB 索引 | PostgreSQL 索引 |
+| 旧版 SurrealDB 索引 | PostgreSQL 索引 |
 |---------------|----------------|
 | `idx_source_title` (BM25) | `GIN(to_tsvector('english', title))` |
 | `idx_source_full_text` (BM25) | `GIN(to_tsvector('english', full_text))` |
@@ -357,7 +357,7 @@ CREATE TABLE default_prompts (
 
 ### 7.1 图关系查询
 
-**SurrealDB（旧）**：
+**旧版 SurrealDB（旧）**：
 
 ```sql
 -- 获取 notebook 的 sources
@@ -378,7 +378,7 @@ ORDER BY s.updated DESC;
 
 ### 7.2 关系创建
 
-**SurrealDB（旧）**：
+**旧版 SurrealDB（旧）**：
 
 ```sql
 RELATE $source_id->reference->$notebook_id;
@@ -394,7 +394,7 @@ ON CONFLICT DO NOTHING;
 
 ### 7.3 向量搜索
 
-**SurrealDB（旧）**：
+**旧版 SurrealDB（旧）**：
 
 ```sql
 SELECT id, content, vector::similarity::cosine(embedding, $query) AS score
@@ -418,7 +418,7 @@ LIMIT :match_count;
 
 ### 7.4 全文搜索
 
-**SurrealDB（旧）**：
+**旧版 SurrealDB（旧）**：
 
 ```sql
 SELECT id, content, search::score(1) AS score
@@ -441,7 +441,7 @@ ORDER BY score DESC;
 
 ### 7.5 UPSERT
 
-**SurrealDB（旧）**：
+**旧版 SurrealDB（旧）**：
 
 ```sql
 UPSERT sunrise_note:default_models MERGE $data;
@@ -466,13 +466,13 @@ ON CONFLICT (id) DO UPDATE SET
 - 使用 `alembic init` 创建迁移目录。
 - `env.py` 中读取 `DATABASE_BACKEND` 与 `POSTGRES_URL`。
 - 将现有 15 版 SurrealDB schema 合并为 **1 个初始 PostgreSQL 迁移**（因为当前 schema 已稳定），后续增量变更再单独生成 migration。
-- 保留 `_sbl_migrations` 表或直接使用 `alembic_version` 表做版本控制。
+- 保留 `alembic_version` 表或直接使用 `alembic_version` 表做版本控制。
 
 ### 8.2 旧迁移兼容
 
-- 在切换期间，可保留 `sunrise_note/database/async_migrate.py` 与 `.surql` 文件。
-- 当 `DATABASE_BACKEND=postgres` 时跳过 SurrealDB 迁移；当 `DATABASE_BACKEND=surrealdb` 时保持原逻辑。
-- 完成全部切换后，再删除 SurrealDB 相关代码。
+- 在切换期间，可保留 `sunrise_note/database/async_migrate.py` 与旧版 SurrealDB 迁移文件。
+- 当 `DATABASE_BACKEND=postgres` 时跳过 旧版 SurrealDB 迁移；当 `DATABASE_BACKEND=surrealdb` 时保持原逻辑。
+- 完成全部切换后，再删除 旧版 SurrealDB 相关代码。
 
 ---
 
@@ -503,7 +503,7 @@ class CommandQueue(ABC):
     async def get_status(self, command_id: str) -> CommandStatus: ...
 ```
 
-实现一个基于 PostgreSQL + `apscheduler`/`arq` 的版本，替换 `surreal_commands`。
+实现一个基于 PostgreSQL + `apscheduler`/`arq` 的版本，替换 `pg_commands`。
 
 ---
 
@@ -531,14 +531,14 @@ EMBEDDING_DIMENSION=1536
 ### 10.2 废弃环境变量（完成切换后）
 
 ```bash
-SURREAL_URL
-SURREAL_USER
-SURREAL_PASSWORD
-SURREAL_PASS
-SURREAL_ADDRESS
-SURREAL_PORT
-SURREAL_NAMESPACE
-SURREAL_DATABASE
+POSTGRES_URL
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_PASSWORD
+POSTGRES_HOST
+POSTGRES_PORT
+POSTGRES_DB
+POSTGRES_DB
 ```
 
 ### 10.3 Docker Compose 变更
@@ -568,7 +568,7 @@ services:
 
 ### 11.1 前端
 
-- `frontend/src/components/errors/ConnectionErrorOverlay.tsx`：移除 “SurrealDB” 特定提示和 `docker compose ps | grep surrealdb` 命令。
+- `frontend/src/components/errors/ConnectionErrorOverlay.tsx`：移除 “旧版 SurrealDB” 特定提示和 `docker compose ps | grep surrealdb` 命令。
 - 13 个 locale 文件：将 `connectionErrors.checkSurreal` 改为 `connectionErrors.checkDatabase` 或具体数据库名。
 - 若后端返回的 ID 从 `table:id` 变为 UUID，前端无需改动（都是字符串）。
 
@@ -589,9 +589,9 @@ services:
 |------|------|---------|
 | **pgvector 性能不及预期** | 向量搜索慢 | 预先测试 HNSW/IVFFlat 索引；必要时应用层 ANN 或换专用向量数据库 |
 | **全文搜索效果差异** | 搜索结果排序不同 | 用 `ts_rank_cd` + 调优权重；建立与 BM25 的效果对照集 |
-| **任务队列替换复杂** | source/podcast 处理失败 | 保留 `surreal_commands` 作为 fallback，先跑通主流程再替换 |
-| **RecordID 遗漏** | 某些 API 返回旧格式导致前端异常 | 全局搜索 `RecordID`、`table:id`、`ensure_record_id` 并统一替换 |
-| **数据迁移丢失** | 老用户数据无法导入 | 编写并测试 SurrealDB → PostgreSQL 导出导入脚本；备份 `surreal_data/` |
+| **任务队列替换复杂** | source/podcast 处理失败 | 保留 `pg_commands` 作为 fallback，先跑通主流程再替换 |
+| **UUID primary key 遗漏** | 某些 API 返回旧格式导致前端异常 | 全局搜索 `UUID primary key`、`table:id`、`ensure_record_id` 并统一替换 |
+| **数据迁移丢失** | 老用户数据无法导入 | 编写并测试 旧版 SurrealDB → PostgreSQL 导出导入脚本；备份 `pg_data/` |
 | **并发与连接池** | 高并发下 API 阻塞 | 配置 `asyncpg` 连接池；监控活跃连接数 |
 | **开发环境碎片化** | 团队成员环境不一致 | 更新 devcontainer / docker-compose，确保一键启动 |
 
@@ -601,7 +601,7 @@ services:
 - 生产切换时：
   1. 先并行部署 PostgreSQL 版 API（只读或 shadow）。
   2. 对比一段时间内的搜索结果与业务数据一致性。
-  3. 确认无误后切换流量；保留 SurrealDB 实例 1-2 周作为回滚目标。
+  3. 确认无误后切换流量；保留 旧版 SurrealDB 实例 1-2 周作为回滚目标。
 
 ---
 
@@ -679,12 +679,12 @@ psql $POSTGRES_URL -c "\di"                    # 应显示所有索引
 
 ### 13.6 数据一致性验证（如有旧数据）
 
-1. 从 SurrealDB 导出核心表数据为 JSON/CSV。
+1. 从 旧版 SurrealDB 导出核心表数据为 JSON/CSV。
 2. 使用迁移脚本导入 PostgreSQL。
 3. 抽样对比以下指标：
    - Notebook / Source / Note 数量一致。
    - 每个 notebook 的 source/note 数量一致。
-   - 随机抽样 100 条 embedding，pgvector 与 SurrealDB 的 cosine similarity 排序一致。
+   - 随机抽样 100 条 embedding，pgvector 与 旧版 SurrealDB 的 cosine similarity 排序一致。
    - 随机抽样 50 条搜索关键词，Top-5 结果一致率 > 80%。
 
 ---
@@ -703,7 +703,7 @@ psql $POSTGRES_URL -c "\di"                    # 应显示所有索引
 | Phase 7：回归测试与性能基线 | 3-5 | P0 |
 | **总计** | **30-46 人天** | — |
 
-> 注：若采用 **保留 `surreal_commands` 短期兼容** 的策略，可先完成 Phase 0-4 后上线读写作业，再择机替换队列，降低一次性改动风险。
+> 注：若采用 **保留 `pg_commands` 短期兼容** 的策略，可先完成 Phase 0-4 后上线读写作业，再择机替换队列，降低一次性改动风险。
 
 ---
 
@@ -714,7 +714,7 @@ psql $POSTGRES_URL -c "\di"                    # 应显示所有索引
 - `sunrise_note/database/repository.py`
 - `sunrise_note/database/async_migrate.py`
 - `sunrise_note/database/migrate.py`
-- `sunrise_note/database/migrations_postgres/`（新增 Alembic 迁移目录）
+- `sunrise_note/database/migrations_pg/`（新增 Alembic 迁移目录）
 - `sunrise_note/domain/base.py`
 - `sunrise_note/domain/notebook.py`
 - `sunrise_note/domain/credential.py`

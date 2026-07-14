@@ -1,5 +1,8 @@
 # Use Case 08：Podcast 生成
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 建议先读 [02-source-upload.md](02-source-upload.md)（理解异步任务）和 [04-notebook-chat.md](04-notebook-chat.md)（理解上下文构建）。
 
 **用户故事**：用户打开 Podcast 页面，选择一个 Episode Profile 和一个 Speaker Profile，选择要基于的 Notebook 内容，点击 Generate。系统后台生成播客脚本和音频。几分钟后，用户在 Episodes 列表看到新生成的播客，可以播放、下载或重试。
@@ -42,7 +45,7 @@ Sunrise Note 支持多种 TTS 提供商，比如 ElevenLabs、Deepgram、OpenAI 
 2. 写完整脚本（transcript）
 3. 调用 TTS 生成音频
 
-这几步可能要几分钟，所以走 `surreal-commands` 异步任务。
+这几步可能要几分钟，所以走 `pg_commands (PostgreSQL-backed command queue)` 异步任务。
 
 ---
 
@@ -53,11 +56,11 @@ Sunrise Note 支持多种 TTS 提供商，比如 ElevenLabs、Deepgram、OpenAI 
 | 前端 | Next.js + React | Podcast 页面、Profile 管理、生成对话框 |
 | 前端数据 | TanStack Query | Profile CRUD、Episodes 列表、状态轮询 |
 | 后端 | FastAPI | Podcasts / Speaker Profiles / Episode Profiles 路由 |
-| 异步任务 | surreal-commands | `generate_podcast` 命令 |
+| 异步任务 | pg_commands (PostgreSQL-backed command queue) | `generate_podcast` 命令 |
 | 播客生成 | podcast-creator 库 | 生成 outline、transcript、audio |
 | TTS | text_to_speech model | 把脚本转成音频 |
 | LLM | language model | 写大纲和脚本 |
-| 数据库 | SurrealDB | episode_profile、speaker_profile、episode 表 |
+| 数据库 | PostgreSQL + pgvector | episode_profile、speaker_profile、episode 表 |
 
 ---
 
@@ -504,7 +507,7 @@ api/routers/podcasts.py::generate_podcast()
 PodcastService.submit_generation_job() → submit_command("generate_podcast")
         │
         ▼
-surreal-commands worker 执行 commands/podcast_commands.py::generate_podcast_command()
+pg_commands (PostgreSQL-backed command queue) worker 执行 commands/podcast_commands.py::generate_podcast_command()
         │
         ├─ 加载 EpisodeProfile / SpeakerProfile
         ├─ resolve_llm_configs / resolve_tts_config
@@ -541,8 +544,8 @@ EpisodeCard 显示 completed / failed，可播放音频
 | 后端 Service | `api/podcast_service.py` | `submit_generation_job` | 37 ~ 112 |
 | 异步命令 | `commands/podcast_commands.py` | `generate_podcast_command` | 1 ~ 300 |
 | Podcast 模型 | `sunrise_note/podcasts/models.py` | `EpisodeProfile/SpeakerProfile/PodcastEpisode` | 1 ~ 277 |
-| 数据库迁移 | `sunrise_note/database/migrations/7.surrealql` | episode/speaker_profile/episode 表 | 1 ~ 42 |
-| 模型字段升级 | `sunrise_note/database/migrations/14.surrealql` | Model registry 字段 | - |
+| 数据库迁移 | `sunrise_note/database/migrations_pg/versions/` | episode/speaker_profile/episode 表 | 1 ~ 42 |
+| 模型字段升级 | `sunrise_note/database/migrations_pg/versions/` | Model registry 字段 | - |
 
 ---
 
@@ -554,7 +557,7 @@ EpisodeCard 显示 completed / failed，可播放音频
 | Speaker Profile | 定义 1-4 个说话人及 TTS 配置 |
 | TTS | 文本转语音 |
 | podcast-creator | 生成 outline、transcript、audio 的库 |
-| 异步任务 | 生成播客耗时几分钟，走 surreal-commands |
+| 异步任务 | 生成播客耗时几分钟，走 pg_commands (PostgreSQL-backed command queue) |
 | 状态轮询 | 前端每 15 秒刷新 episodes 列表 |
 
 ---

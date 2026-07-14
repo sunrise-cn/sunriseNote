@@ -1,5 +1,8 @@
 # 系统设计面试题：如何设计一个 NotebookLM（基于 Sunrise Note 真实架构）
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 本文以开源项目 **Sunrise Note**（Google NotebookLM 的隐私优先替代品）的真实实现为蓝本，回答“设计一个 NotebookLM”的系统设计面试题。所有架构决策、代码路径与技术选型均可在项目仓库中对应到具体文件。
 
 ---
@@ -48,13 +51,13 @@ Sunrise Note 采用经典的三层架构：
 │  - Routers: api/routers/*.py                   │
 │  - Services: api/*_service.py                  │
 │  - LangGraph Workflows: sunrise_note/graphs/  │
-│  - Job Queue: surreal-commands                 │
+│  - Job Queue: pg_commands (PostgreSQL-backed command queue)                 │
 └──────────────┬───────────────────────────────┘
-               │ SurrealQL / WebSocket
+               │ SQL / WebSocket
                ▼
 ┌──────────────────────────────────────────────┐
-│  Database (SurrealDB v2)                     │
-│  端口 8000                                   │
+│  Database (PostgreSQL + pgvector)                     │
+│  端口 5432                                   │
 │  - Graph + Document + Vector 三模一体          │
 │  - BM25 全文索引 + 余弦相似度向量检索           │
 └──────────────────────────────────────────────┘
@@ -64,14 +67,14 @@ Sunrise Note 采用经典的三层架构：
 
 - **单一数据库承担图、文档、向量三种角色**，避免引入独立的向量数据库，降低自托管复杂度。
 - **LangGraph 负责编排多步 AI 工作流**（Ask、Chat、Source ingestion、Transformation、Podcast）。
-- **surreal-commands 作为轻量级任务队列**，替代 Celery/RabbitMQ，降低部署依赖。
+- **pg_commands (PostgreSQL-backed command queue) 作为轻量级任务队列**，替代 Celery/RabbitMQ，降低部署依赖。
 - **Esperanto 统一封装 18+ 提供商的 LLM / Embedding / TTS / STT 调用**。
 
 ---
 
 ## 3. 数据模型设计
 
-核心表与关系见 `sunrise_note/database/migrations/1.surrealql`。
+核心表与关系见 `sunrise_note/database/migrations_pg/versions/`。
 
 ### 3.1 实体表
 
@@ -133,7 +136,7 @@ DEFINE TABLE artifact TYPE RELATION FROM note TO notebook;
          │
          ▼
 ┌─────────────────┐     ┌─────────────────┐
-│ 异步 embed_source │ ──▶│ surreal-commands │
+│ 异步 embed_source │ ──▶│ pg_commands (PostgreSQL-backed command queue) │
 │ 异步 transformation│   │   任务队列       │
 └─────────────────┘     └─────────────────┘
          │
@@ -158,7 +161,7 @@ DEFINE TABLE artifact TYPE RELATION FROM note TO notebook;
 - `sunrise_note/graphs/source.py`：LangGraph 编排 content-core 提取、保存、转换。
 - `sunrise_note/utils/chunking.py`：按内容类型分块（HTML Header / Markdown Header / Recursive）。
 - `sunrise_note/utils/embedding.py`：统一 embedding 入口，支持长文本自动 chunk + mean pool。
-- `commands/embedding_commands.py`：surreal-commands 注册 `embed_source` / `embed_note` / `embed_insight`。
+- `commands/embedding_commands.py`：pg_commands (PostgreSQL-backed command queue) 注册 `embed_source` / `embed_note` / `embed_insight`。
 
 ### 4.3 异步化理由
 
@@ -206,7 +209,7 @@ Ask 功能对应 `sunrise_note/graphs/ask.py`：
 
 ### 5.2 向量检索实现
 
-SurrealDB 中同时存在 BM25 与向量函数：
+PostgreSQL + pgvector 中同时存在 BM25 与向量函数：
 
 ```sql
 -- 全文索引
@@ -277,9 +280,9 @@ provision_langchain_model(content, model_id, default_type)
 
 ## 7. 异步任务队列与长任务处理
 
-### 7.1 surreal-commands 队列
+### 7.1 pg_commands (PostgreSQL-backed command queue) 队列
 
-项目使用 `surreal_commands.submit_command(app, command, args)` 提交任务：
+项目使用 `pg_commands.submit_command(app, command, args)` 提交任务：
 
 | 命令 | 作用 | 注册文件 |
 |------|------|---------|
@@ -363,25 +366,28 @@ Notebook context / 用户自定义内容
 
 ```yaml
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    ports: ["8000:8000"]
-    volumes: ["./surreal_data:/mydata"]
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: sunrise
+      POSTGRES_PASSWORD: sunrise
+      POSTGRES_DB: sunrise_note
+    ports: ["5432:5432"]
+    volumes: ["./pg_data:/var/lib/postgresql/data"]
 
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest
     ports: ["8502:8502", "5055:5055"]
     environment:
       - SUNRISE_NOTE_ENCRYPTION_KEY=...
-      - SURREAL_URL=ws://surrealdb:8000/rpc
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
     volumes: ["./notebook_data:/app/data"]
 ```
 
 ### 9.2 水平扩展要点
 
-- **API 层**：FastAPI 本身无状态，可横向扩展；但 `surreal-commands` 目前依赖本地进程注册，多实例需注意任务去重。
-- **数据库层**：SurrealDB 支持分布式部署，但向量检索在大规模时建议评估专用向量索引或分片。
+- **API 层**：FastAPI 本身无状态，可横向扩展；但 `pg_commands (PostgreSQL-backed command queue)` 目前依赖本地进程注册，多实例需注意任务去重。
+- **数据库层**：PostgreSQL + pgvector 支持分布式部署，但向量检索在大规模时建议评估专用向量索引或分片。
 - **文件存储**：当前使用本地 `/data/uploads/`，多实例需切换为 S3/MinIO。
 
 ---
@@ -390,10 +396,10 @@ services:
 
 ### 优势
 
-1. **隐私优先**：自托管 SurrealDB + 可选本地 Ollama，数据不出境。
+1. **隐私优先**：自托管 PostgreSQL + pgvector + 可选本地 Ollama，数据不出境。
 2. **多模型灵活**：18+ 提供商，按任务配置不同模型。
-3. **单一数据库简化运维**：图 + 文档 + 向量统一在 SurrealDB。
-4. **异步优先**：长任务通过 surreal-commands 异步化，UI 响应快。
+3. **单一数据库简化运维**：图 + 文档 + 向量统一在 PostgreSQL + pgvector。
+4. **异步优先**：长任务通过 pg_commands (PostgreSQL-backed command queue) 异步化，UI 响应快。
 5. **可观测**：命令状态、结构化日志、错误分类一应俱全。
 
 ### 权衡
@@ -410,10 +416,10 @@ services:
 
 Sunrise Note 的系统设计以“**隐私优先、多模型、自托管、异步化**”为核心：
 
-- 用 **SurrealDB** 统一承载图关系、文档与向量；
+- 用 **PostgreSQL + pgvector** 统一承载图关系、文档与向量；
 - 用 **LangGraph** 编排 Ask/Chat/Source/Podcast 工作流；
 - 用 **Esperanto** 屏蔽 18+ AI 提供商差异；
-- 用 **surreal-commands** 作为轻量异步队列；
+- 用 **pg_commands (PostgreSQL-backed command queue)** 作为轻量异步队列；
 - 用 **Next.js + FastAPI** 构建现代前后端。
 
 这是一个已经可运行、可部署、可扩展的 NotebookLM 替代方案。下一篇文章将对比《gpt-QA.md》中的优化思路，分析 Sunrise Note 还缺少什么，以及如何演化。

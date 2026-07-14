@@ -1,5 +1,8 @@
 # API 模块
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 ## 1. 模块定位
 
 API 模块是基于 **FastAPI** 的 REST 后端，位于 `api/` 目录。它是 Frontend 与后端核心业务之间的唯一接口，负责：
@@ -258,6 +261,6 @@ load_dotenv()
 - **Domain**：Service 调用 `Notebook`、`Source`、`Note` 等模型。
 - **Graphs**：聊天、搜索、内容处理通过 LangGraph 工作流实现。
 - **AI**：通过 `ModelManager` 和 `provision_langchain_model()` 获取模型实例。
-- **Database**：通过 `repository.py` 的 `repo_*` 函数操作 SurrealDB。
-- **Commands**：异步任务通过 `surreal_commands` 提交。
+- **Database**：通过 `repository.py` 的 `repo_*` 函数操作 PostgreSQL + pgvector。
+- **Commands**：异步任务通过 `pg_commands` 提交。
 - **Podcasts**：播客生成通过 `podcast_service.py` 协调。

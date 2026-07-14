@@ -1,5 +1,8 @@
 # Use Case 09：AI Provider / Credential / Model 配置
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 这个用例是 Sunrise Note 所有 AI 功能的基础设施。建议在学习了 Chat、Ask、Podcast 等 AI 用例后再读，会更有体感。
 
 **用户故事**：用户打开 Settings → Models 页面，添加一个 OpenAI API Key（Credential），然后发现模型列表里出现了 OpenAI 的模型。用户测试连接成功后，把 `gpt-4o` 设为默认 chat 模型，把 `text-embedding-3-small` 设为默认 embedding 模型。之后用户在使用 Chat、Ask、Podcast 时，系统就会自动使用这些模型。
@@ -67,7 +70,7 @@ Model 可以手动添加，也可以通过「模型发现」自动从 Provider A
 | AI 接入 | Esperanto (AIFactory) | 统一创建各类模型 |
 | 模型管理 | ModelManager | 按 ID/类型获取模型实例 |
 | 模型发现 | model_discovery | 从 Provider API 拉取模型列表 |
-| 数据库 | SurrealDB | credential 表、model 表、default_models 记录 |
+| 数据库 | PostgreSQL + pgvector | credential 表、model 表、default_models 记录 |
 
 ---
 
@@ -639,8 +642,8 @@ PUT /models/defaults
 | 模型发现 | `sunrise_note/ai/model_discovery.py` | `discover_provider_models` | 719 ~ 761 |
 | Key Provider | `sunrise_note/ai/key_provider.py` | `provision_provider_keys` | 113 ~ 280 |
 | Provision | `sunrise_note/ai/provision.py` | `provision_langchain_model` | 10 ~ 61 |
-| credential 表 | `sunrise_note/database/migrations/12.surrealql` | credential 定义 | 6 ~ 29 |
-| model 表外键 | `sunrise_note/database/migrations/12.surrealql` | model.credential | 28 ~ 29 |
+| credential 表 | `sunrise_note/database/migrations_pg/versions/` | credential 定义 | 6 ~ 29 |
+| model 表外键 | `sunrise_note/database/migrations_pg/versions/` | model.credential | 28 ~ 29 |
 | default_models | `sunrise_note/ai/models.py` | `DefaultModels` | 62 ~ 95 |
 
 ---

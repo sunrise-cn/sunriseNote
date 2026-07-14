@@ -1,5 +1,8 @@
 # 对比分析与进化方案：Sunrise Note vs. gpt-QA.md
 
+> **说明**：本文档基于项目早期采用 SurrealDB 时编写，当前项目已迁移至 PostgreSQL + pgvector。文中涉及的 SurrealDB 具体命令与端口等内容仅作历史参考。
+
+
 > 本文将 `gpt-QA.md` 中提出的 NotebookLM 设计要点与 Sunrise Note 的真实实现逐条对比，找出项目当前欠缺的能力，并给出可落地的进化方案（含优先级、改动范围、关键文件）。
 
 ---
@@ -14,13 +17,13 @@
 | **流式返回** | 先返回再后台 citation 校验 | ✅ Ask 已 stream，但无后台 citation 校验 | 🟡 中 |
 | **LLM Gateway** | 统一限流/超时/重试/fallback/预算 | ⚠️ ModelManager 仅基础路由，无统一治理 | 🔴 高 |
 | **LLM fallback** | 主模型失败→次级模型→返回引用片段 | ⚠️ 仅 large_context 自动切换 | 🟡 中 |
-| **Embedding 异步** | 上传接口不等待 embedding | ✅ `Source.vectorize()` 提交 surreal-commands | 🟢 已达标 |
+| **Embedding 异步** | 上传接口不等待 embedding | ✅ `Source.vectorize()` 提交 pg_commands (PostgreSQL-backed command queue) | 🟢 已达标 |
 | **Embedding 批处理** | 64/128 chunks/batch | ⚠️ 默认 50，可配，但未利用 provider 最大 batch | 🟡 中 |
 | **Embedding 去重** | file/text/chunk hash 三级去重 | ❌ 无去重 | 🔴 高 |
 | **增量 embedding** | 文档更新只算 diff | ❌ `embed_source` 全量删除重算 | 🔴 高 |
 | **分层 embedding** | source/section/chunk 三级索引 | ❌ 只有 chunk | 🟡 中 |
 | **冷热分层** | 热/温/冷 notebook 不同索引策略 | ❌ 无 | 🟡 中 |
-| **优先级队列** | query > upload > summary > audio | ⚠️ surreal-commands 无优先级概念 | 🟡 中 |
+| **优先级队列** | query > upload > summary > audio | ⚠️ pg_commands (PostgreSQL-backed command queue) 无优先级概念 | 🟡 中 |
 | **成本保护** | quota/budget/rate limit | ❌ 无用户级/实例级预算 | 🔴 高 |
 | **Embedding fallback** | embedding 失败 → BM25 | ✅ `text_search` 已支持，且 `vector_search` 失败有 fallback | 🟢 已达标 |
 | **多模态 ingest** | PDF/URL/音频/视频统一提取 | ✅ content-core + STT 模型配置 | 🟢 已达标 |
@@ -211,7 +214,7 @@ class LLMGateway:
 
 ### 2.7 冷热分层与优先级队列（🟡 中）
 
-**现状**：所有 notebook 同等待遇，没有冷热识别；surreal-commands 队列没有优先级。
+**现状**：所有 notebook 同等待遇，没有冷热识别；pg_commands (PostgreSQL-backed command queue) 队列没有优先级。
 
 **影响**：
 
@@ -225,9 +228,9 @@ class LLMGateway:
 | P2 | Notebook 活跃度评分 | 按最后访问时间、查询频率给 notebook 打分 |
 | P2 | 冷数据归档 | 对冷 notebook 仅保留 source/section summary index，删除 chunk embeddings |
 | P2 | 查询时 lazy rehydrate | 冷 notebook 被查询时后台异步恢复 chunk embeddings |
-| P1 | 队列优先级 | surreal-commands 或替换为支持优先级的队列（如 Celery + Redis） |
+| P1 | 队列优先级 | pg_commands (PostgreSQL-backed command queue) 或替换为支持优先级的队列（如 Celery + Redis） |
 
-**注意**：surreal-commands 目前不支持优先级。若要认真做，需要评估是否迁移到 Celery/RabbitMQ/Redis Queue。
+**注意**：pg_commands (PostgreSQL-backed command queue) 目前不支持优先级。若要认真做，需要评估是否迁移到 Celery/RabbitMQ/Redis Queue。
 
 ---
 
@@ -278,7 +281,7 @@ class LLMGateway:
 目标：支撑更多用户、更大文档量、更精细运营。
 
 1. **冷热分层**：活跃度评分 + lazy rehydrate。
-2. **优先级队列**：替换/增强 surreal-commands。
+2. **优先级队列**：替换/增强 pg_commands (PostgreSQL-backed command queue)。
 3. **Prompt Version / A/B**：实验平台。
 4. **Citation Validator**：引用准确性自动评估。
 5. **多租户/团队**：workspace、RBAC。
@@ -295,7 +298,7 @@ class LLMGateway:
 | `sunrise_note/domain/notebook.py` | 检索函数 | 增加 reranker、hash 字段 |
 | `sunrise_note/utils/embedding.py` | embedding 生成 | 增加 query embedding 缓存 |
 | `commands/embedding_commands.py` | embedding 任务 | 增量 diff、去重逻辑 |
-| `sunrise_note/database/migrations/*.surql` | schema | 增加 hash、cache、quota 表 |
+| `sunrise_note/database/migrations_pg/versions/*.py` | schema | 增加 hash、cache、quota 表 |
 | `api/main.py` | FastAPI 入口 | 增加 rate limit 中间件 |
 | `api/routers/chat.py` | Chat API | token budget、历史摘要 |
 | `api/routers/search.py` | Search API | 接入 reranker |

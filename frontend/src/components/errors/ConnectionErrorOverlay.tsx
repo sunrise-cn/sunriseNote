@@ -94,9 +94,11 @@ export function ConnectionErrorOverlay({
               <code className="block bg-background p-2 rounded text-xs">
                 # {t('connectionErrors.dockerLabel')}:
                 <br />
-                docker compose ps | grep surrealdb
+                docker compose ps | grep postgres
                 <br />
-                docker compose logs surrealdb
+                docker compose logs postgres
+                <br />
+                pg_isready -h localhost -p 5432
               </code>
             </div>
           )}

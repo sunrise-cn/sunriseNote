@@ -75,7 +75,7 @@ Caddy handles HTTPS automatically. The timeout settings ensure long-running oper
 ### Traefik
 
 ```yaml
-# Add this to your docker-compose.yml alongside the surrealdb service
+# Add this to your docker-compose.yml alongside the postgres service
 # See full base setup: https://github.com/sunrise-cn/sunriseNote/blob/main/docker-compose.yml
 services:
   sunrise-note:
@@ -161,7 +161,7 @@ When `API_URL` is not set, the Next.js frontend:
 
 ## Complete Docker Compose Example
 
-> **Note:** This example only shows the sunrise-note and nginx services. You also need a `surrealdb` service. See the [full base docker-compose.yml](https://github.com/sunrise-cn/sunriseNote/blob/main/docker-compose.yml) for the complete setup.
+> **Note:** This example only shows the sunrise-note and nginx services. You also need a `postgres` service. See the [full base docker-compose.yml](https://github.com/sunrise-cn/sunriseNote/blob/main/docker-compose.yml) for the complete setup.
 
 ```yaml
 services:
@@ -307,7 +307,7 @@ API_URL=http://192.168.1.100:5055
 
 **Step 3: Expose ports**
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise-note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -338,7 +338,7 @@ Host the API and frontend on different subdomains:
 
 **docker-compose.yml:**
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise-note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -415,18 +415,25 @@ services:
     pull_policy: always
     environment:
       - SUNRISE_NOTE_ENCRYPTION_KEY=${SUNRISE_NOTE_ENCRYPTION_KEY}
+      - POSTGRES_URL=postgresql://postgres:5432/sunrise_note
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=sunrise_note
     ports:
       - "5055:5055"
     depends_on:
-      - surrealdb
+      - postgres
 
-  surrealdb:
-    image: surrealdb/surrealdb:latest
-    command: start --log trace --user root --pass root file:/mydata/database.db
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_DB=sunrise_note
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
     ports:
-      - "8000:8000"
+      - "5432:5432"
     volumes:
-      - ./surreal_data:/mydata
+      - ./pg_data:/var/lib/postgresql/data
 ```
 
 **nginx.conf:**

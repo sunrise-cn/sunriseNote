@@ -174,11 +174,11 @@ Sunrise Note aims to be a **privacy-focused, self-hosted alternative to Google's
 
 ### Database as Source of Truth
 
-**SurrealDB is our single source of truth**:
+**PostgreSQL is our single source of truth**:
 - All state persisted in database
 - No business logic in database layer
-- Use SurrealDB features (record links, queries) appropriately
-- Schema migrations for all schema changes
+- Use PostgreSQL features (relations, queries, pgvector vectors) appropriately
+- Alembic schema migrations for all schema changes
 
 ## 🚫 Anti-Patterns to Avoid
 

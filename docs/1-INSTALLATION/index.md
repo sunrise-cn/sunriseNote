@@ -35,7 +35,7 @@ Choose your installation route based on your setup and use case.
 **→ [Windows Native](windows-native.md)** - Run natively, no Docker or WSL
 - ✅ Works on Windows ARM64
 - ✅ For systems without Hyper-V/Docker Desktop
-- ⚠️ Requires Python 3.12+, Node.js, SurrealDB, uv
+- ⚠️ Requires Python 3.12+, Node.js, PostgreSQL (+ pgvector), uv
 - ⏱️ 15 minutes to running
 
 ---

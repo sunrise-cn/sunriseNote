@@ -273,8 +273,8 @@ df -h
 **解决方案（1 分钟）：**
 
 ```bash
-# 在 .env 中减少并发：
-SURREAL_COMMANDS_MAX_TASKS=2
+# 在 .env 中增加连接超时或减少并发操作：
+API_CLIENT_TIMEOUT=300
 
 # 然后重启：
 docker compose restart
@@ -286,7 +286,7 @@ docker compose restart
 
 ## #11：启动慢或下载超时（中国/慢网络）
 
-**症状：** 容器启动时崩溃、worker 进入 FATAL 状态、pip/uv 下载失败
+**症状：** 容器启动时崩溃、API 无法连接 PostgreSQL、pip/uv 下载失败
 
 **原因：** 网络慢或受限，无法访问 Python 包仓库
 

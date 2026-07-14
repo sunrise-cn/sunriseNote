@@ -17,7 +17,7 @@ Start with **[Contributing Guide](contributing.md)** for the workflow, then chec
 ### 🔒 I Want to Understand Security Practices
 
 **[Security Guidelines](security.md)** covers:
-- Database query safety (preventing SurrealQL injection)
+- Database query safety (preventing SQL injection)
 - Template rendering safety (preventing SSTI)
 - File handling safety (preventing path traversal and LFI)
 - Secrets management and CORS configuration
@@ -92,7 +92,8 @@ Don't be shy! We're here to help new contributors succeed.
 
 ### External Documentation
 - [FastAPI Docs](https://fastapi.tiangolo.com/)
-- [SurrealDB Docs](https://surrealdb.com/docs)
+- [PostgreSQL Docs](https://www.postgresql.org/docs/)
+- [pgvector Docs](https://github.com/pgvector/pgvector)
 - [LangChain Docs](https://python.langchain.com/)
 - [Next.js Docs](https://nextjs.org/docs)
 

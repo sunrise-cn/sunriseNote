@@ -100,7 +100,7 @@ Sunrise Note is an open-source, privacy-focused alternative to Google's Notebook
 ### Where is my data stored?
 
 **Local storage**: By default, all data is stored locally:
-- Database: SurrealDB files in `surreal_data/`
+- Database: PostgreSQL files in `pg_data/`
 - Uploads: Files in `data/uploads/`
 - Podcasts: Generated audio in `data/podcasts/`
 - No external data transmission (except to chosen AI providers)
@@ -109,7 +109,7 @@ Sunrise Note is an open-source, privacy-focused alternative to Google's Notebook
 
 ```bash
 # Create backup
-tar -czf backup-$(date +%Y%m%d).tar.gz data/ surreal_data/
+tar -czf backup-$(date +%Y%m%d).tar.gz data/ pg_data/
 
 # Restore backup
 tar -xzf backup-20240101.tar.gz

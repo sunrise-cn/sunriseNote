@@ -85,7 +85,7 @@ ollama serve
 On Linux, `host.docker.internal` doesn't resolve automatically like it does on macOS/Windows. You must add `extra_hosts` to your docker-compose.yml:
 
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -118,7 +118,7 @@ When both Sunrise Note and Ollama run in the same Docker Compose stack:
 **Docker Compose Example:**
 
 ```yaml
-# Requires surrealdb service — see full base setup:
+# Requires postgres service — see full base setup:
 # https://github.com/sunrise-cn/sunriseNote/blob/main/docker-compose.yml
 services:
   sunrise-note:
@@ -426,7 +426,7 @@ ollama run gemma3:12b "Hello, world"
 If you see `Name or service not known` errors on Linux, add `extra_hosts` to your docker-compose.yml:
 
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -570,7 +570,7 @@ export ESPERANTO_SSL_VERIFY=false
 
 **Docker Compose example with SSL configuration:**
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise-note:
     image: sunrise-cn/sunrise-note:v1-latest

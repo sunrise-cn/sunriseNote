@@ -35,7 +35,7 @@
 **→ [Windows 原生安装](windows-native.md)** - 原生运行，无需 Docker 或 WSL
 - ✅ 支持 Windows ARM64
 - ✅ 适用于没有 Hyper-V/Docker Desktop 的系统
-- ⚠️ 需要 Python 3.12+、Node.js、SurrealDB、uv
+- ⚠️ 需要 Python 3.12+、Node.js、PostgreSQL（+ pgvector）、uv
 - ⏱️ 15 分钟即可运行
 
 ---

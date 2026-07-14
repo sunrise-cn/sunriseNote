@@ -31,14 +31,14 @@
 │ - 异步操作任务队列（播客）                               │
 │ - 通过 Esperanto 实现多提供商 AI 供给                    │
 └────────────────────────┬────────────────────────────────┘
-                         │ SurrealQL
+                         │ SQL（asyncpg + SQLAlchemy）
 ┌────────────────────────▼────────────────────────────────┐
-│         数据库（SurrealDB）                              │
-│         图数据库 @ 端口 8000                             │
+│         数据库（PostgreSQL + pgvector）                  │
+│         关系型 + 向量数据库 @ 端口 5432                   │
 ├─────────────────────────────────────────────────────────┤
-│ - 记录：Notebook、Source、Note、ChatSession、Credential  │
-│ - 关系：source-to-notebook、note-to-source               │
-│ - 向量嵌入，用于语义搜索                                 │
+│ - 表：notebook、source、note、chat_session、credential    │
+│ - 关联表：reference、artifact、refers_to                 │
+│ - 通过 pgvector 存储向量嵌入，用于语义搜索                │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -63,16 +63,16 @@
 - **框架**：FastAPI 0.104+
 - **语言**：Python 3.11+
 - **工作流**：LangGraph 状态机
-- **数据库**：SurrealDB 异步驱动
+- **数据库**：PostgreSQL + pgvector，通过 asyncpg/SQLAlchemy 2.0 访问
 - **AI 提供商**：Esperanto 库（8+ 提供商：OpenAI、Anthropic、Google、Groq、Ollama、Mistral、DeepSeek、xAI）
-- **任务队列**：Surreal-Commands，用于异步任务（播客）
+- **任务队列**：PostgreSQL 支持的命令队列（sunrise_note.database.pg_commands）
 - **日志**：Loguru
 - **校验**：Pydantic v2
 - **测试**：Pytest
 
 ### 数据库
-- **SurrealDB**：图数据库，内置嵌入存储和向量搜索
-- **Schema 迁移**：API 启动时通过 AsyncMigrationManager 自动迁移
+- **PostgreSQL + pgvector**：关系型数据库，配合 pgvector 扩展存储嵌入并执行向量搜索
+- **Schema 迁移**：API 启动时自动应用 Alembic 迁移
 
 ### 附加服务
 - **内容处理**：content-core 库（文件/URL 提取）
@@ -86,7 +86,7 @@
 
 ### 1. 异步优先设计
 - 所有数据库查询、图调用和 API 调用都是异步（await）
-- SurrealDB 异步驱动，带连接池
+- PostgreSQL 异步驱动（asyncpg），配合 SQLAlchemy 2.0 连接池
 - FastAPI 高效处理并发请求
 
 ### 2. LangGraph 工作流
@@ -104,9 +104,9 @@
 - **覆盖支持**：按请求配置模型
 
 ### 4. 数据库 Schema
-- **自动迁移**：AsyncMigrationManager 在 API 启动时运行
-- **SurrealDB 图模型**：记录、关系和嵌入
-- **向量搜索**：跨所有内容的内置语义搜索
+- **自动迁移**：API 启动时运行 Alembic 迁移
+- **PostgreSQL 关系模型**：使用关联表处理多对多关系
+- **向量搜索**：通过 pgvector HNSW 索引实现跨所有内容的语义搜索
 - **事务**：Repo 函数处理 ACID 操作
 
 ### 5. 认证
@@ -120,7 +120,7 @@
 ### API 启动
 - **迁移自动运行**；检查日志中的错误
 - **必须先启动 API 再启动 UI**：UI 依赖 API 获取所有数据
-- **SurrealDB 必须正在运行**：没有数据库连接 API 会失败
+- **PostgreSQL 必须正在运行**：没有数据库连接 API 会失败
 
 ### 前后端通信
 - **基础 API URL**：在 `.env.local` 中配置（默认：http://localhost:5055）
@@ -154,7 +154,7 @@
 - **[sunrise_note/domain/CLAUDE.md](sunrise_note/domain/CLAUDE.md)**：数据模型、仓库模式、搜索函数
 - **[sunrise_note/ai/CLAUDE.md](sunrise_note/ai/CLAUDE.md)**：ModelManager、AI 提供商集成、Esperanto 使用
 - **[sunrise_note/graphs/CLAUDE.md](sunrise_note/graphs/CLAUDE.md)**：LangGraph 工作流设计、状态机
-- **[sunrise_note/database/CLAUDE.md](sunrise_note/database/CLAUDE.md)**：SurrealDB 操作、迁移、异步模式
+- **[sunrise_note/database/CLAUDE.md](sunrise_note/database/CLAUDE.md)**：PostgreSQL 操作、迁移、异步模式
 
 ---
 
@@ -195,10 +195,10 @@
 5. 在 `tests/` 中用样本数据测试
 
 ### 新增数据库迁移
-1. 创建 `migrations/XXX_description.surql`
-2. 编写 SurrealQL schema 变更
-3. （可选）创建回滚 `migrations/XXX_description_down.surql`
-4. API 自动检测；如果迁移版本比记录的更新则执行
+1. 使用 Alembic 生成迁移：`uv run alembic revision --autogenerate -m "description"`
+2. 在 `sunrise_note/database/migrations_pg/versions/` 中检查生成的 SQLAlchemy 迁移
+3. 必要时手动调整迁移脚本
+4. Alembic 迁移在 API 启动时自动运行
 
 ### 部署到生产
 1. 查看 [CONFIGURATION.md](CONFIGURATION.md) 中的安全设置

@@ -24,8 +24,8 @@ Sunrise Note follows a three-tier architecture with clear separation of concerns
                  │
                  ▼
          ┌───────────────┐
-         │   SurrealDB   │  ← Database (internal, auto-configured)
-         │   (Port 8000) │
+         │  PostgreSQL   │  ← Database (external, with pgvector)
+         │   (Port 5432) │
          └───────────────┘
 ```
 
@@ -139,7 +139,7 @@ FastAPI App (main.py)
 
 **Request-Response Cycle**:
 ```
-HTTP Request → Router → Service → Domain/Repository → SurrealDB
+HTTP Request → Router → Service → Domain/Repository → PostgreSQL
                                        ↓
                                   LangGraph (optional)
                                        ↓
@@ -148,29 +148,29 @@ Response ← Pydantic serialization ← Service ← Result
 
 ---
 
-### Layer 3: Database (SurrealDB @ port 8000)
+### Layer 3: Database (PostgreSQL + pgvector @ port 5432)
 
-**Purpose**: Graph database with built-in vector embeddings, semantic search, and relationship management.
+**Purpose**: Relational database with vector extension for embeddings, semantic search, and relationship management.
 
 **Technology Stack**:
-- **Database**: SurrealDB (multi-model, ACID transactions)
-- **Query Language**: SurrealQL (SQL-like syntax with graph operations)
-- **Async Driver**: Async Rust client for Python
-- **Migrations**: Manual `.surql` files in `/migrations/` (auto-run on API startup)
+- **Database**: PostgreSQL 17 with pgvector extension (ACID transactions)
+- **Query Language**: SQL
+- **Async Driver**: asyncpg with SQLAlchemy 2.0
+- **Migrations**: Alembic + SQLAlchemy migrations in `sunrise_note/database/migrations_pg/` (auto-run on API startup)
 
 **Core Tables**:
 
 | Table | Purpose | Key Fields |
 |-------|---------|-----------|
-| `notebook` | Research project container | id, name, description, archived, created, updated |
-| `source` | Content item (PDF, URL, text) | id, title, full_text, topics, asset, created, updated |
-| `source_embedding` | Vector embeddings for semantic search | id, source, embedding, chunk_text, chunk_index |
-| `note` | User-created research notes | id, title, content, note_type (human/ai), created, updated |
-| `chat_session` | Conversation session | id, notebook_id, title, messages (JSON), created, updated |
-| `transformation` | Custom transformation rules | id, name, description, prompt, created, updated |
-| `source_insight` | Transformation output | id, source_id, insight_type, content, created, updated |
-| `reference` | Relationship: source → notebook | out (source), in (notebook) |
-| `artifact` | Relationship: note → notebook | out (note), in (notebook) |
+| `notebook` | Research project container | id (UUID PK), name, description, archived, created, updated |
+| `source` | Content item (PDF, URL, text) | id (UUID PK), title, full_text, topics, asset, created, updated |
+| `source_embedding` | Vector embeddings for semantic search | id (UUID PK), source_id (FK), embedding (vector), chunk_text, chunk_index |
+| `note` | User-created research notes | id (UUID PK), title, content, note_type (human/ai), created, updated |
+| `chat_session` | Conversation session | id (UUID PK), notebook_id (FK), title, messages (JSON), created, updated |
+| `transformation` | Custom transformation rules | id (UUID PK), name, description, prompt, created, updated |
+| `source_insight` | Transformation output | id (UUID PK), source_id (FK), insight_type, content, created, updated |
+| `reference` | Junction: source ↔ notebook | source_id (FK), notebook_id (FK) |
+| `artifact` | Junction: note ↔ notebook | note_id (FK), notebook_id (FK) |
 
 **Relationship Graph**:
 ```
@@ -185,19 +185,19 @@ Source
 
 ChatSession
   ├→ Notebook
-  └→ Messages (stored as JSON array)
+  └→ Messages (JSON array in database)
 ```
 
 **Vector Search Capability**:
-- Embeddings stored natively in SurrealDB
+- Embeddings stored in `source_embedding.embedding` via pgvector
 - Full-text search on `source.full_text` and `note.content`
 - Cosine similarity search on embedding vectors
 - Semantic search integrates with search endpoint
 
 **Connection Management**:
-- Async connection pooling (configurable size)
+- Async connection pooling via SQLAlchemy (configurable size)
 - Transaction support for multi-record operations
-- Schema auto-validation via migrations
+- Schema auto-validation via SQLAlchemy models and Alembic migrations
 - Query timeout protection (prevent infinite queries)
 
 ---
@@ -240,18 +240,18 @@ ChatSession
 - Documentation via types (self-documenting code)
 - Easier onboarding for new contributors
 
-### Why SurrealDB?
+### Why PostgreSQL + pgvector?
 
-**SurrealDB**:
-- Native graph database (relationships are first-class)
-- Built-in vector embeddings (no separate vector DB)
+**PostgreSQL + pgvector**:
+- Mature, battle-tested relational database
+- pgvector extension for vector embeddings (no separate vector DB)
 - ACID transactions (data consistency)
-- Multi-model (relational + document + graph)
+- SQL standard with rich ecosystem
 - Full-text search + semantic search in one query
 - Self-hosted (unlike managed Pinecone/Weaviate)
-- Flexible SurrealQL (SQL-like syntax)
+- Large community and tooling
 
-**Alternative Considered**: PostgreSQL + pgvector (more mature but separate extensions)
+**Alternative Considered**: SurrealDB (native graph, but less mature ecosystem)
 
 ### Why Esperanto for AI Providers?
 
@@ -289,7 +289,7 @@ Create SourceEmbedding records (chunked + indexed)
   ↓
 Extract Topics (LLM summarization)
   ↓
-Save to SurrealDB
+Save to PostgreSQL
   ↓
 Output (Source record with embeddings)
 ```
@@ -345,7 +345,7 @@ Output (complete message)
 ```
 
 **Key Features**:
-- Message history persisted in SurrealDB (SqliteSaver checkpoint)
+- Message history persisted in PostgreSQL (SqliteSaver checkpoint)
 - Context building via `build_context_for_chat()` utility
 - Token counting to prevent overflow
 - Per-message model override support
@@ -520,7 +520,7 @@ result = await graph.ainvoke(
 
 **Repository Pattern**:
 - Database access layer (`sunrise_note/database/repository.py`)
-- `repo_query()`: Execute SurrealQL queries
+- `repo_query()`: Execute SQL queries
 - `repo_create()`: Insert records
 - `repo_upsert()`: Merge records
 - `repo_delete()`: Remove records
@@ -598,7 +598,7 @@ async def ask(request: AskRequest):
 
 ### 5. **Job Queue Pattern**
 
-For async background tasks (source processing), use Surreal-Commands job queue:
+For async background tasks (source processing), use the pg_commands job queue (integrated into the API process):
 
 ```python
 # Submit job
@@ -633,19 +633,19 @@ const response = await fetch("http://localhost:5055/sources", {
 const source = await response.json();
 ```
 
-### API → SurrealDB
+### API → PostgreSQL
 
-1. **SurrealQL queries** (similar to SQL)
+1. **SQL queries**
 2. **Async driver** with connection pooling
-3. **Type-safe record IDs** (record_id syntax)
+3. **Type-safe primary keys** (UUID)
 4. **Transaction support** for multi-step operations
 
 **Example**:
 ```python
 # API
 result = await repo_query(
-    "SELECT * FROM source WHERE notebook = $notebook_id",
-    {"notebook_id": ensure_record_id(notebook_id)}
+    "SELECT * FROM source WHERE notebook_id = :notebook_id",
+    {"notebook_id": notebook_id}
 )
 ```
 
@@ -663,12 +663,14 @@ model = await provision_langchain_model(task="chat")
 response = await model.ainvoke({"input": prompt})
 ```
 
-### API → Job Queue (Surreal-Commands)
+### API → Job Queue (pg_commands)
 
 1. **Async job submission**
 2. **Fire-and-forget pattern**
 3. **Status polling via `/commands/{id}` endpoint**
 4. **Job completion callbacks (optional)**
+
+> **Note:** The command worker is integrated into the API process; no separate `surreal-commands-worker` container is required.
 
 **Example**:
 ```python
@@ -698,14 +700,14 @@ status = await response.json()  # returns { status: "running|queued|completed|fa
 
 **Migrations**:
 - Automatic on API startup
-- Located in `/migrations/` directory
-- Numbered sequentially (001_*.surql, 002_*.surql, etc)
-- Tracked in `_sbl_migrations` table
-- Rollback via `_down.surql` files (manual)
+- Located in `sunrise_note/database/migrations_pg/versions/` directory
+- Managed by Alembic revision identifiers
+- Tracked in `alembic_version` table
+- Rollback via `alembic downgrade` (manual)
 
 ### Relationship Model
 
-**Graph Relationships**:
+**Relational + Vector Model**:
 ```
 Notebook
   ← reference ← Source (many:many)
@@ -726,12 +728,16 @@ Transformation
 
 **Query Example** (get all sources in a notebook with counts):
 ```sql
-SELECT id, title,
-  count(<-reference.in) as note_count,
-  count(<-embedding.in) as embedded_chunks
-FROM source
-WHERE notebook = $notebook_id
-ORDER BY updated DESC
+SELECT s.id, s.title,
+  COUNT(n.id) AS note_count,
+  COUNT(se.id) AS embedded_chunks
+FROM source s
+LEFT JOIN artifact a ON a.source_id = s.id
+LEFT JOIN note n ON n.id = a.note_id
+LEFT JOIN source_embedding se ON se.source_id = s.id
+WHERE s.notebook_id = :notebook_id
+GROUP BY s.id, s.title
+ORDER BY s.updated DESC
 ```
 
 ---
@@ -758,7 +764,7 @@ LangGraph state machines for complex multi-step operations (ask, chat, transform
 
 ### 4. **Self-Hosted Database**
 
-SurrealDB for graph + vector search in one system (no external dependencies).
+PostgreSQL + pgvector for relational + vector search in one system (no external dependencies).
 
 **Trade-off**: Operational responsibility vs. simplified architecture and cost savings.
 
@@ -775,13 +781,13 @@ Async job submission (source processing, podcast generation) prevents request ti
 ### API Startup
 
 - **Migrations run automatically** on every startup; check logs for errors
-- **SurrealDB must be running** before starting API (connection test in lifespan)
+- **PostgreSQL must be running** before starting API (connection test in lifespan)
 - **Auth middleware is basic** (password-only); upgrade to OAuth/JWT for production
 
 ### Database Operations
 
-- **Record IDs use SurrealDB syntax** (table:id format, e.g., "notebook:abc123")
-- **ensure_record_id()** helper prevents malformed IDs
+- **Record IDs use UUID primary keys** (e.g., `123e4567-e89b-12d3-a456-426614174000`)
+- **Foreign-key relationships** enforce referential integrity
 - **Soft deletes** via `archived` field (data not removed, just marked inactive)
 - **Timestamps in ISO 8601 format** (created, updated fields)
 
@@ -812,7 +818,7 @@ Async job submission (source processing, podcast generation) prevents request ti
 
 ### Optimization Strategies
 
-1. **Connection Pooling**: SurrealDB async driver with configurable pool size
+1. **Connection Pooling**: asyncpg/SQLAlchemy async pool with configurable size
 2. **Query Caching**: TanStack Query on frontend (client-side caching)
 3. **Embedding Reuse**: Vector search uses pre-computed embeddings
 4. **Chunking**: Sources split into chunks for better search relevance
@@ -829,7 +835,7 @@ Async job submission (source processing, podcast generation) prevents request ti
 ### Monitoring
 
 - **API Logs**: Check loguru output for errors and slow operations
-- **Database Queries**: SurrealDB metrics available via admin UI
+- **Database Queries**: PostgreSQL metrics available via logs and monitoring tools
 - **Token Usage**: Estimated via `estimate_tokens()` utility
 - **Job Status**: Poll `/commands/{id}` for async operations
 
@@ -852,7 +858,7 @@ Async job submission (source processing, podcast generation) prevents request ti
 2. Inherit from BaseModel (domain object)
 3. Implement `save()`, `get()`, `delete()` methods (CRUD)
 4. Add repository functions if complex queries needed
-5. Create database migration in `migrations/`
+5. Create database migration in `sunrise_note/database/migrations_pg/versions/`
 6. Add API routes and models in `api/`
 
 ### Adding a New AI Provider
@@ -868,7 +874,7 @@ Async job submission (source processing, podcast generation) prevents request ti
 
 ### Development
 
-- All services on localhost (3000, 5055, 8000)
+- All services on localhost (3000, 5055, 5432)
 - Auto-reload on file changes (Next.js, FastAPI)
 - Hot-reload database migrations
 - Open API docs at http://localhost:5055/docs
@@ -877,7 +883,7 @@ Async job submission (source processing, podcast generation) prevents request ti
 
 - **Frontend**: Deploy to Vercel, Netlify, or Docker
 - **API**: Docker container (see Dockerfile)
-- **Database**: SurrealDB container or managed service
+- **Database**: PostgreSQL + pgvector container or managed service
 - **Environment**: Secure .env file with API keys
 - **SSL/TLS**: Reverse proxy (Nginx, CloudFlare)
 - **Rate Limiting**: Add at proxy layer

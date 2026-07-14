@@ -195,10 +195,10 @@ See dedicated CLAUDE.md files for detailed guidance:
 5. Test with sample data in `tests/`
 
 ### Add Database Migration
-1. Create `migrations/XXX_description.surql`
-2. Write SurrealQL schema changes
-3. Create `migrations/XXX_description_down.surql` (optional rollback)
-4. API auto-detects on startup; migration runs if newer than recorded version
+1. Generate migration with Alembic: `uv run alembic revision --autogenerate -m "description"`
+2. Review the generated SQLAlchemy migration in `sunrise_note/database/migrations_pg/versions/`
+3. Adjust manually if needed
+4. Alembic migrations run automatically on API startup
 
 ### Deploy to Production
 1. Review [CONFIGURATION.md](CONFIGURATION.md) for security settings

@@ -50,14 +50,16 @@
 
 ```yaml
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    user: root
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=sunrise_note
     ports:
-      - "8000:8000"
+      - "5432:5432"
     volumes:
-      - ./surreal_data:/mydata
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
 
   sunrise_note:
@@ -67,15 +69,11 @@ services:
       - "5055:5055"
     environment:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://postgres:postgres@postgres:5432/sunrise_note
     volumes:
       - ./notebook_data:/app/data
     depends_on:
-      - surrealdb
+      - postgres
     restart: always
 ```
 
@@ -127,13 +125,13 @@ docker compose up -d
 ┌───────────────────▼─────────────────────┐
 │              API (FastAPI)              │
 │              Port 5055                  │
-│  LangGraph · Surreal-Commands · Esperanto│
+│  LangGraph · pg_commands · Esperanto    │
 └───────────────────┬─────────────────────┘
-                    │ SurrealQL
+                    │ SQL (asyncpg + SQLAlchemy)
 ┌───────────────────▼─────────────────────┐
-│           Database (SurrealDB)          │
-│              Port 8000                  │
-│  Graph · Vector Search · Embeddings     │
+│      Database (PostgreSQL + pgvector)   │
+│              Port 5432                  │
+│  Relational · Vector Search · Embeddings │
 └─────────────────────────────────────────┘
 ```
 

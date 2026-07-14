@@ -4,16 +4,16 @@ Domain models for podcast generation featuring speaker and episode profile manag
 
 ## Purpose
 
-Encapsulates podcast metadata and configuration: speaker profiles (voice/personality config), episode profiles (generation settings), and podcast episodes (with job status tracking via surreal-commands).
+Encapsulates podcast metadata and configuration: speaker profiles (voice/personality config), episode profiles (generation settings), and podcast episodes (with job status tracking via the PostgreSQL-backed command queue).
 
 ## Architecture Overview
 
 Two-tier profile system using the **model registry** for AI model references:
-- **SpeakerProfile**: `voice_model` (record<model> reference) + 1-4 speaker configurations (name, voice_id, backstory, personality). Per-speaker `voice_model` overrides supported.
-- **EpisodeProfile**: `outline_llm`/`transcript_llm` (record<model> references) for LLM selection, `language` field (BCP 47 locale code), segment count, briefing template.
+- **SpeakerProfile**: `voice_model` (model UUID reference) + 1-4 speaker configurations (name, voice_id, backstory, personality). Per-speaker `voice_model` overrides supported.
+- **EpisodeProfile**: `outline_llm`/`transcript_llm` (model UUID references) for LLM selection, `language` field (BCP 47 locale code), segment count, briefing template.
 - **PodcastEpisode**: Generated episode record linking profiles, content, and async job.
 
-All inherit from `ObjectModel` (SurrealDB base class with table_name and save/load).
+All inherit from `ObjectModel` (PostgreSQL base class with table_name and save/load).
 
 ## Component Catalog
 
@@ -25,33 +25,33 @@ All inherit from `ObjectModel` (SurrealDB base class with table_name and save/lo
 - Falls back to `provision_provider_keys()` if no credential is linked.
 
 #### SpeakerProfile
-- `voice_model`: Optional `record<model>` reference for TTS (replaces legacy `tts_provider`/`tts_model` strings).
+- `voice_model`: Optional model reference (UUID) for TTS (replaces legacy `tts_provider`/`tts_model` strings).
 - Legacy fields `tts_provider`/`tts_model` kept as optional for migration compatibility.
 - `nullable_fields` ClassVar lists fields that may be null in the database.
 - Validates 1-4 speakers with required fields: name, voice_id, backstory, personality.
 - Per-speaker `voice_model` override: individual speakers can reference a different TTS model.
-- `_prepare_save_data()` converts `voice_model` (and per-speaker overrides) to RecordID before save.
+- `_prepare_save_data()` converts `voice_model` (and per-speaker overrides) to UUID before save.
 - `resolve_tts_config()` resolves `voice_model` via `_resolve_model_config()`. Raises ValueError if not set.
 - `get_by_name()` async query by profile name.
 
 #### EpisodeProfile
-- `outline_llm`/`transcript_llm`: Optional `record<model>` references (replace legacy `outline_provider`/`outline_model`/`transcript_provider`/`transcript_model` strings).
+- `outline_llm`/`transcript_llm`: Optional model references (UUID) (replace legacy `outline_provider`/`outline_model`/`transcript_provider`/`transcript_model` strings).
 - `language`: Optional BCP 47 locale code for podcast language (e.g. `pt-BR`, `en-US`).
 - Legacy fields kept as optional for migration compatibility.
 - `nullable_fields` ClassVar lists fields that may be null in the database.
 - `num_segments` validated between 3 and 20.
 - References `speaker_config` by name.
-- `_prepare_save_data()` converts `outline_llm`/`transcript_llm` to RecordID before save.
+- `_prepare_save_data()` converts `outline_llm`/`transcript_llm` to UUID before save.
 - `resolve_outline_config()` / `resolve_transcript_config()` resolve model references via `_resolve_model_config()`. Raise ValueError if not set.
 - `get_by_name()` async query.
 
 #### PodcastEpisode
 - Stores episode_profile and speaker_profile as dicts (snapshots of config at generation time).
 - Optional audio_file path, transcript/outline dicts.
-- **Job tracking**: command field links to surreal-commands RecordID.
-- `get_job_status()` fetches async job status via surreal-commands library.
+- **Job tracking**: command field links to pg_commands UUID.
+- `get_job_status()` fetches async job status via the pg_commands library.
 - `get_job_detail()` returns both status and error_message from the job (used for retry validation and UI error display).
-- `_prepare_save_data()` ensures command field is always RecordID format for database.
+- `_prepare_save_data()` ensures command field is always UUID format for database.
 
 ### migration.py
 
@@ -63,24 +63,24 @@ Data migration for podcast profiles: maps legacy provider/model strings to Model
 
 ## Common Patterns
 
-- **Model registry references**: Profile fields reference `record<model>` IDs instead of raw provider/model strings. Credentials are resolved at runtime via `_resolve_model_config()`.
+- **Model registry references**: Profile fields reference model UUIDs instead of raw provider/model strings. Credentials are resolved at runtime via `_resolve_model_config()`.
 - **Profile snapshots**: episode_profile and speaker_profile stored as dicts on PodcastEpisode to freeze config at generation time.
 - **Field validation**: Pydantic validators enforce constraints (segment count, speaker count, required fields).
 - **Async database access**: `get_by_name()` queries via repo_query.
-- **Job tracking**: command field delegates to surreal-commands; get_job_status() returns "unknown" on failure.
-- **Record ID handling**: `_prepare_save_data()` converts model ID strings to RecordID before save; `ensure_record_id()` handles both string and RecordID inputs.
+- **Job tracking**: command field delegates to pg_commands; get_job_status() returns "unknown" on failure.
+- **UUID handling**: `_prepare_save_data()` converts model ID strings to UUID before save; `ensure_record_id()` handles both string and UUID inputs.
 - **nullable_fields ClassVar**: Declares fields that may be null/absent in the database, allowing ObjectModel to handle them during deserialization.
 
 ## Key Dependencies
 
 - `pydantic`: Field validators, ObjectModel inheritance
-- `surrealdb`: RecordID type for job and model references
+- `uuid`: UUID type for job and model references
 - `sunrise_note.database.repository`: repo_query, ensure_record_id
 - `sunrise_note.domain.base`: ObjectModel base class
 - `sunrise_note.ai.models`: Model class (for `_resolve_model_config`)
 - `sunrise_note.ai.key_provider`: provision_provider_keys (fallback)
 - `sunrise_note.domain.credential`: Credential (for migration)
-- `surreal_commands` (optional): get_command_status() for job status
+- `pg_commands` (optional): get_command_status() for job status
 
 ## Important Quirks & Gotchas
 
@@ -89,7 +89,7 @@ Data migration for podcast profiles: maps legacy provider/model strings to Model
 - **Job status resilience**: get_job_status() catches all exceptions and returns "unknown" (no error propagation).
 - **No automatic retries**: Podcast generation commands use `retry={"max_attempts": 1}` to prevent duplicate episode records on failure; retry is user-initiated via `POST /podcasts/episodes/{id}/retry`.
 - **validate_speakers executes late**: Validators run at instantiation; bulk inserts may not trigger full validation.
-- **RecordID coercion**: `_prepare_save_data()` converts model ID strings to RecordID; command field parsed during deserialization.
+- **UUID coercion**: `_prepare_save_data()` converts model ID strings to UUID; command field parsed during deserialization.
 - **No cascade delete**: Removing a profile doesn't cascade to episodes using it.
 - **Migration is idempotent**: `migrate_podcast_profiles()` skips profiles that already have new fields populated. Safe to run multiple times.
 - **Migration auto-creates models**: If a legacy provider/model string has no matching Model record but a credential exists for that provider, the migration auto-creates a Model record linked to the credential.
@@ -99,5 +99,5 @@ Data migration for podcast profiles: maps legacy provider/model strings to Model
 1. **Add new speaker field**: Add to required_fields list in validate_speakers()
 2. **Add episode config field**: Validate in EpisodeProfile, update briefing generation code; add to nullable_fields if optional
 3. **Add job metadata**: Extend PodcastEpisode with new fields (e.g., progress tracking)
-4. **Change job provider**: Replace surreal-commands with alternative job queue library; update get_job_status()
-5. **Add new model reference field**: Add field, add to nullable_fields, add RecordID conversion in `_prepare_save_data()`, add resolve method using `_resolve_model_config()`
+4. **Change job provider**: Replace pg_commands with alternative job queue library; update get_job_status()
+5. **Add new model reference field**: Add field, add to nullable_fields, add UUID conversion in `_prepare_save_data()`, add resolve method using `_resolve_model_config()`

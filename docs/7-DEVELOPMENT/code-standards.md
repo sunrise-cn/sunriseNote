@@ -236,7 +236,7 @@ async def create_notebook(notebook: NotebookCreate):
 
 ## Database Standards
 
-### SurrealDB Patterns
+### PostgreSQL Patterns
 
 Use the repository pattern consistently:
 
@@ -252,7 +252,7 @@ async def create_notebook(data: Dict[str, Any]) -> Dict[str, Any]:
 async def find_notebooks_by_user(user_id: str) -> List[Dict[str, Any]]:
     """Find notebooks for a specific user."""
     return await repo_query(
-        "SELECT * FROM notebook WHERE user_id = $user_id",
+        "SELECT * FROM notebook WHERE user_id = :user_id",
         {"user_id": user_id}
     )
 
@@ -264,15 +264,32 @@ async def update_notebook(notebook_id: str, data: Dict[str, Any]) -> Dict[str, A
 
 ### Schema Management
 
-Use migrations for schema changes:
+Use Alembic migrations for schema changes:
 
-```surrealql
--- migrations/8.surrealql
-DEFINE TABLE IF NOT EXISTS new_feature SCHEMAFULL;
-DEFINE FIELD IF NOT EXISTS name ON TABLE new_feature TYPE string;
-DEFINE FIELD IF NOT EXISTS description ON TABLE new_feature TYPE option<string>;
-DEFINE FIELD IF NOT EXISTS created ON TABLE new_feature TYPE datetime DEFAULT time::now();
-DEFINE FIELD IF NOT EXISTS updated ON TABLE new_feature TYPE datetime DEFAULT time::now();
+```python
+# sunrise_note/database/migrations_pg/versions/8_add_new_feature.py
+"""Add new_feature table."""
+
+from alembic import op
+import sqlalchemy as sa
+
+revision = "..."
+down_revision = "..."
+
+
+def upgrade() -> None:
+    op.create_table(
+        "new_feature",
+        sa.Column("id", sa.UUID(), primary_key=True),
+        sa.Column("name", sa.String(), nullable=False),
+        sa.Column("description", sa.String(), nullable=True),
+        sa.Column("created", sa.DateTime(timezone=True), server_default=sa.func.now()),
+        sa.Column("updated", sa.DateTime(timezone=True), server_default=sa.func.now()),
+    )
+
+
+def downgrade() -> None:
+    op.drop_table("new_feature")
 ```
 
 ## TypeScript Standards

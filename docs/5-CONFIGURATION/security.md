@@ -82,7 +82,7 @@ environment:
 ### Docker Deployment
 
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -245,7 +245,7 @@ async function getNotebooks() {
 ### Docker Security
 
 ```yaml
-# Add to your docker-compose.yml (requires surrealdb service, see installation guide)
+# Add to your docker-compose.yml (requires postgres service, see installation guide)
 services:
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest

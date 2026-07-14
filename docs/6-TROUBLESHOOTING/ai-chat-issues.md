@@ -232,7 +232,7 @@ docker compose restart
 docker stats
 
 # If CPU >80% or memory >90%:
-# Reduce: SURREAL_COMMANDS_MAX_TASKS=2
+# Lower concurrent operations in the UI
 # Restart: docker compose restart
 ```
 

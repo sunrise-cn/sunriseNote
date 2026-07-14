@@ -131,7 +131,7 @@ Having issues? Use this guide to diagnose and fix problems.
 **When something isn't working:**
 
 - [ ] Check if services are running: `docker ps`
-- [ ] Check logs: `docker compose logs api` (or frontend, surrealdb)
+- [ ] Check logs: `docker compose logs api` (or frontend, postgres)
 - [ ] Verify ports are exposed: `netstat -tlnp` or `lsof -i :5055`
 - [ ] Test connectivity: `curl http://localhost:5055/health`
 - [ ] Check environment variables: `docker inspect <container>`
@@ -213,8 +213,7 @@ curl http://localhost:5055/health
 # Check resource usage
 docker stats
 
-# Reduce concurrency in .env
-SURREAL_COMMANDS_MAX_TASKS=2
+# Reduce concurrent operations in the UI
 ```
 
 **High costs?**

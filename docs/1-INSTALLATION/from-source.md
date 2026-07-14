@@ -7,7 +7,7 @@ Clone the repository and run locally. **For developers and contributors.**
 - **Python 3.11+** - [Download](https://www.python.org/)
 - **Node.js 18+** - [Download](https://nodejs.org/)
 - **Git** - [Download](https://git-scm.com/)
-- **Docker** (for SurrealDB) - [Download](https://docker.com/)
+- **Docker** (for PostgreSQL) - [Download](https://docker.com/)
 - **uv** (Python package manager) - `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - API key from OpenAI or similar (or use Ollama for free)
 
@@ -50,12 +50,12 @@ uv sync
 
 > **Note**: Installing `uv` inside your Conda environment ensures that commands like `make start-all` and `make api` continue to work seamlessly.
 
-### 3. Start SurrealDB
+### 3. Start PostgreSQL
 
 ```bash
 # Terminal 1
 make database
-# or: docker compose up surrealdb
+# or: docker compose up postgres
 ```
 
 ### 4. Set Environment Variables
@@ -76,19 +76,13 @@ make api
 # or: uv run --env-file .env uvicorn api.main:app --host 0.0.0.0 --port 5055
 ```
 
-### 6. Start Worker
+### 6. Worker
 
 Source and note processing (content extraction, embedding, insights) is dispatched
-as background jobs that a **separate worker** process consumes. Without it, every
-source stays stuck at `Source processing status: CommandStatus.NEW` forever.
+as background jobs consumed by the **API process** itself. The worker is now
+integrated, so you do not need to start a separate worker.
 
-```bash
-# Terminal 3
-make worker
-# or: uv run --env-file .env surreal-commands-worker --import-modules commands
-```
-
-> `make start-all` starts Database + API + Worker + Frontend together; the steps
+> `make start-all` starts Database + API + Frontend together; the steps
 > above run them individually so you can see each process's logs.
 
 ### 7. Start Frontend
@@ -102,7 +96,7 @@ cd frontend && npm install && npm run dev
 
 - **Frontend**: http://localhost:3000
 - **API Docs**: http://localhost:5055/docs
-- **Database**: http://localhost:8000
+- **Database**: postgresql+asyncpg://sunrise:sunrise@localhost:5432/sunrise_note
 
 ### 9. Configure AI Provider
 
@@ -168,8 +162,8 @@ Install Node.js from https://nodejs.org/
 ### Database connection errors
 
 ```bash
-docker ps  # Check SurrealDB running
-docker logs surrealdb  # View logs
+docker ps  # Check PostgreSQL running
+docker logs postgres  # View logs
 ```
 
 ### Port 5055 already in use

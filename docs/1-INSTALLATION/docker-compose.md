@@ -29,16 +29,16 @@ Create a file called `docker-compose.yml` with this content:
 
 ```yaml
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --log info --user root --pass root rocksdb:/mydata/mydatabase.db
-    user: root  # Required for bind mounts on Linux
-    ports:
-      - "8000:8000"
-    volumes:
-      - ./surreal_data:/mydata
+  postgres:
+    image: pgvector/pgvector:pg17
     environment:
-      - SURREAL_EXPERIMENTAL_GRAPHQL=true
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
     restart: always
     pull_policy: always
 
@@ -52,15 +52,11 @@ services:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 
       # Database connection (default values - no need to change)
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
     volumes:
       - ./notebook_data:/app/data
     depends_on:
-      - surrealdb
+      - postgres
     restart: always
     pull_policy: always
 ```
@@ -80,7 +76,7 @@ docker compose up -d
 
 Wait 15-20 seconds for all services to start:
 ```
-✅ surrealdb running on :8000
+✅ postgres running on :5432
 ✅ sunrise_note running on :8502 (UI) and :5055 (API)
 ```
 
@@ -191,11 +187,10 @@ Configure Ollama in the Settings UI:
 | Variable | Purpose | Example |
 |----------|---------|---------|
 | `SUNRISE_NOTE_ENCRYPTION_KEY` | Encryption key for credentials | `my-secret-key` |
-| `SURREAL_URL` | Database connection | `ws://surrealdb:8000/rpc` |
-| `SURREAL_USER` | Database user | `root` |
-| `SURREAL_PASSWORD` | Database password | `root` |
-| `SURREAL_NAMESPACE` | Database namespace | `sunrise_note` |
-| `SURREAL_DATABASE` | Database name | `sunrise_note` |
+| `POSTGRES_URL` | Database connection | `postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note` |
+| `POSTGRES_USER` | Database user | `sunrise` |
+| `POSTGRES_PASSWORD` | Database password | `sunrise` |
+| `POSTGRES_DB` | Database name | `sunrise_note` |
 | `API_URL` | API external URL | `http://localhost:5055` |
 | `SUNRISE_NOTE_EMBEDDING_BATCH_SIZE` | Override embedding batch size for stricter/local providers (recommended: `8` for CPU-only local setups) | `50` |
 
@@ -287,9 +282,9 @@ Then access at `http://localhost:8503`
 
 ### Database Connection Issues
 
-Check SurrealDB is running:
+Check PostgreSQL is running:
 ```bash
-docker compose logs surrealdb
+docker compose logs postgres
 ```
 
 Reset database:
@@ -300,19 +295,17 @@ docker compose up -d
 
 ### Database Permission Denied (Linux)
 
-If you see `Permission denied` or `Failed to create RocksDB directory` in SurrealDB logs:
+If you see `Permission denied` in PostgreSQL logs:
 
 ```bash
-docker compose logs surrealdb | grep -i permission
+docker compose logs postgres | grep -i permission
 ```
 
-This happens because SurrealDB runs as a non-root user but Docker creates bind mount directories as root. Add `user: root` to the surrealdb service:
+This happens because the PostgreSQL container runs as a non-root user but Docker may create bind mount directories as root. Make sure `./pg_data` is writable by the `postgres` user (UID 999) inside the container, for example:
 
-```yaml
-surrealdb:
-  image: surrealdb/surrealdb:v2
-  user: root  # Fix for Linux bind mount permissions
-  # ... rest of config
+```bash
+mkdir -p ./pg_data
+sudo chown -R 999:999 ./pg_data
 ```
 
 Then restart:

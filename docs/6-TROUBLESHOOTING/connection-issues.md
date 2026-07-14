@@ -157,7 +157,6 @@ docker compose logs api | grep "slow\|timeout"
 ### Reduce Load
 ```bash
 # In .env:
-SURREAL_COMMANDS_MAX_TASKS=2
 API_CLIENT_TIMEOUT=600
 
 # Restart
@@ -229,29 +228,20 @@ docker compose restart
 - Sporadic "cannot connect" errors
 - Works then stops working
 
-**Cause:** Transient network issue or database conflicts
+**Cause:** Transient network issue or database connection limits
 
 **Solutions:**
-
-### Enable Retry Logic
-```bash
-# In .env:
-SURREAL_COMMANDS_RETRY_ENABLED=true
-SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS=5
-SURREAL_COMMANDS_RETRY_WAIT_STRATEGY=exponential_jitter
-
-# Restart
-docker compose restart
-```
 
 ### Reduce Concurrency
 ```bash
 # In .env:
-SURREAL_COMMANDS_MAX_TASKS=2
+API_CLIENT_TIMEOUT=600
 
 # Restart
 docker compose restart
 ```
+
+If intermittent issues persist, lower concurrent operations in the UI and check PostgreSQL connection limits.
 
 ### Check Network Stability
 ```bash
@@ -364,7 +354,7 @@ docker compose ps
 # All should show "Up"
 
 # 2. Ports listening?
-netstat -tlnp | grep -E "8502|5055|8000"
+netstat -tlnp | grep -E "8502|5055|5432"
 
 # 3. API responding?
 curl http://localhost:5055/health
@@ -376,7 +366,7 @@ curl http://localhost:8502 | head
 ping google.com
 
 # 6. No firewall?
-sudo ufw status | grep -E "5055|8502|8000"
+sudo ufw status | grep -E "5055|8502|5432"
 ```
 
 ---
@@ -384,9 +374,9 @@ sudo ufw status | grep -E "5055|8502|8000"
 ## Checklist for Remote Access
 
 - [ ] Server IP noted (e.g., 192.168.1.100)
-- [ ] Ports 8502, 5055, 8000 exposed in docker-compose
+- [ ] Ports 8502, 5055, 5432 exposed in docker-compose
 - [ ] API_URL set to server IP
-- [ ] Firewall allows ports 8502, 5055, 8000
+- [ ] Firewall allows ports 8502, 5055, 5432
 - [ ] Can reach server from client machine (ping IP)
 - [ ] All services running (docker compose ps)
 - [ ] Can curl API from client (curl http://IP:5055/health)

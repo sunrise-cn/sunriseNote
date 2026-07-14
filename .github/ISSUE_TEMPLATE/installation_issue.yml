@@ -95,9 +95,11 @@ body:
 
         **⚠️ IMPORTANT: REDACT ALL API KEYS AND PASSWORDS!**
       placeholder: |
-        SURREAL_URL=ws://surrealdb:8000/rpc
-        SURREAL_USER=root
-        SURREAL_PASSWORD=***REDACTED***
+        POSTGRES_HOST=postgres
+        POSTGRES_PORT=5432
+        POSTGRES_USER=sunrise
+        POSTGRES_PASSWORD=***REDACTED***
+        POSTGRES_DB=sunrise_note
         OPENAI_API_KEY=sk-***REDACTED***
         ANTHROPIC_API_KEY=sk-ant-***REDACTED***
       render: shell

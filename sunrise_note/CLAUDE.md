@@ -31,14 +31,14 @@ This file provides architectural guidance for contributors working on Sunrise No
 │ - Job queue for async operations (podcasts)             │
 │ - Multi-provider AI provisioning via Esperanto          │
 └────────────────────────┬────────────────────────────────┘
-                         │ SurrealQL
+                         │ SQL
 ┌────────────────────────▼────────────────────────────────┐
-│         Database (SurrealDB)                            │
-│         Graph database @ port 8000                      │
+│         Database (PostgreSQL + pgvector)                │
+│         Relational + vector database @ port 5432        │
 ├─────────────────────────────────────────────────────────┤
-│ - Records: Notebook, Source, Note, ChatSession, Credential│
-│ - Relationships: source-to-notebook, note-to-source     │
-│ - Vector embeddings for semantic search                 │
+│ - Tables: notebook, source, note, chat_session, credential│
+│ - Junction tables: reference, artifact, refers_to       │
+│ - Vector embeddings via pgvector for semantic search    │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -63,16 +63,16 @@ User documentation is at @docs/
 - **Framework**: FastAPI 0.104+
 - **Language**: Python 3.11+
 - **Workflows**: LangGraph state machines
-- **Database**: SurrealDB async driver
+- **Database**: PostgreSQL + pgvector via asyncpg/SQLAlchemy 2.0
 - **AI Providers**: Esperanto library (8+ providers: OpenAI, Anthropic, Google, Groq, Ollama, Mistral, DeepSeek, xAI)
-- **Job Queue**: Surreal-Commands for async jobs (podcasts)
+- **Job Queue**: PostgreSQL-backed command queue for async jobs (podcasts)
 - **Logging**: Loguru
 - **Validation**: Pydantic v2
 - **Testing**: Pytest
 
 ### Database
-- **SurrealDB**: Graph database with built-in embedding storage and vector search
-- **Schema Migrations**: Automatic on API startup via AsyncMigrationManager
+- **PostgreSQL + pgvector**: Relational database with pgvector extension for embedding storage and vector search
+- **Schema Migrations**: Alembic migrations applied on API startup
 
 ### Additional Services
 - **Content Processing**: content-core library (file/URL extraction)
@@ -86,7 +86,7 @@ User documentation is at @docs/
 
 ### 1. Async-First Design
 - All database queries, graph invocations, and API calls are async (await)
-- SurrealDB async driver with connection pooling
+- PostgreSQL async driver (asyncpg) with SQLAlchemy 2.0 connection pooling
 - FastAPI handles concurrent requests efficiently
 
 ### 2. LangGraph Workflows
@@ -104,9 +104,9 @@ User documentation is at @docs/
 - **Override support**: Per-request model configuration
 
 ### 4. Database Schema
-- **Automatic migrations**: AsyncMigrationManager runs on API startup
-- **SurrealDB graph model**: Records with relationships and embeddings
-- **Vector search**: Built-in semantic search across all content
+- **Automatic migrations**: Alembic + SQLAlchemy migrations run on API startup
+- **PostgreSQL relational model**: Tables with junction tables for many-to-many relationships
+- **Vector search**: pgvector HNSW indexes for semantic search across all content
 - **Transactions**: Repo functions handle ACID operations
 
 ### 5. Error Handling
@@ -125,7 +125,7 @@ User documentation is at @docs/
 ### API Startup
 - **Migrations run automatically** on startup; check logs for errors
 - **Must start API before UI**: UI depends on API for all data
-- **SurrealDB must be running**: API fails without database connection
+- **PostgreSQL must be running**: API fails without database connection
 
 ### Frontend-Backend Communication
 - **Base API URL**: Configured in `.env.local` (default: http://localhost:5055)
@@ -160,7 +160,7 @@ See dedicated CLAUDE.md files for detailed guidance:
 - **[domain/CLAUDE.md](domain/CLAUDE.md)**: Data models, repository pattern, search functions
 - **[ai/CLAUDE.md](ai/CLAUDE.md)**: ModelManager, AI provider integration, Esperanto usage
 - **[graphs/CLAUDE.md](graphs/CLAUDE.md)**: LangGraph workflow design, state machines
-- **[database/CLAUDE.md](database/CLAUDE.md)**: SurrealDB operations, migrations, async patterns
+- **[database/CLAUDE.md](database/CLAUDE.md)**: PostgreSQL operations, migrations, async patterns
 
 ---
 
@@ -201,10 +201,10 @@ See dedicated CLAUDE.md files for detailed guidance:
 5. Test with sample data in `tests/`
 
 ### Add Database Migration
-1. Create `migrations/XXX_description.surql`
-2. Write SurrealQL schema changes
-3. Create `migrations/XXX_description_down.surql` (optional rollback)
-4. API auto-detects on startup; migration runs if newer than recorded version
+1. Generate migration with Alembic: `uv run alembic revision --autogenerate -m "description"`
+2. Review the generated SQLAlchemy migration in `sunrise_note/database/migrations_pg/versions/`
+3. Adjust manually if needed
+4. Alembic migrations run automatically on API startup
 
 ### Deploy to Production
 1. Review [CONFIGURATION.md](CONFIGURATION.md) for security settings

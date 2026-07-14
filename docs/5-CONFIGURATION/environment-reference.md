@@ -19,35 +19,14 @@ Comprehensive list of all environment variables available in Sunrise Note.
 
 ---
 
-## Database: SurrealDB
+## Database: PostgreSQL
 
 | Variable | Required? | Default | Description |
 |----------|-----------|---------|-------------|
-| `SURREAL_URL` | Yes | ws://surrealdb:8000/rpc | SurrealDB WebSocket connection URL |
-| `SURREAL_USER` | Yes | root | SurrealDB username |
-| `SURREAL_PASSWORD` | Yes | root | SurrealDB password |
-| `SURREAL_NAMESPACE` | Yes | sunrise_note | SurrealDB namespace |
-| `SURREAL_DATABASE` | Yes | sunrise_note | SurrealDB database name |
-
----
-
-## Database: Retry Configuration
-
-| Variable | Required? | Default | Description |
-|----------|-----------|---------|-------------|
-| `SURREAL_COMMANDS_RETRY_ENABLED` | No | true | Enable retries on failure |
-| `SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS` | No | 3 | Maximum retry attempts |
-| `SURREAL_COMMANDS_RETRY_WAIT_STRATEGY` | No | exponential_jitter | Retry wait strategy (exponential_jitter/exponential/fixed/random) |
-| `SURREAL_COMMANDS_RETRY_WAIT_MIN` | No | 1 | Minimum wait time between retries (seconds) |
-| `SURREAL_COMMANDS_RETRY_WAIT_MAX` | No | 30 | Maximum wait time between retries (seconds) |
-
----
-
-## Database: Concurrency
-
-| Variable | Required? | Default | Description |
-|----------|-----------|---------|-------------|
-| `SURREAL_COMMANDS_MAX_TASKS` | No | 5 | Maximum concurrent database tasks |
+| `POSTGRES_URL` | Yes | postgresql://postgres:5432/sunrise_note | PostgreSQL connection URL |
+| `POSTGRES_USER` | Yes | postgres | PostgreSQL username |
+| `POSTGRES_PASSWORD` | Yes | postgres | PostgreSQL password |
+| `POSTGRES_DB` | Yes | sunrise_note | PostgreSQL database name |
 
 ---
 
@@ -163,11 +142,10 @@ NO_PROXY=localhost,127.0.0.1,.local
 ### Minimal Setup (New Installation)
 ```
 SUNRISE_NOTE_ENCRYPTION_KEY=my-secret-key
-SURREAL_URL=ws://surrealdb:8000/rpc
-SURREAL_USER=root
-SURREAL_PASSWORD=password
-SURREAL_NAMESPACE=sunrise_note
-SURREAL_DATABASE=sunrise_note
+POSTGRES_URL=postgresql://postgres:5432/sunrise_note
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=password
+POSTGRES_DB=sunrise_note
 ```
 Then configure AI providers via **Settings → API Keys** in the browser.
 
@@ -176,8 +154,8 @@ Then configure AI providers via **Settings → API Keys** in the browser.
 SUNRISE_NOTE_ENCRYPTION_KEY=your-strong-secret-key
 SUNRISE_NOTE_PASSWORD=your-secure-password
 API_URL=https://mynotebook.example.com
-SURREAL_USER=production_user
-SURREAL_PASSWORD=secure_password
+POSTGRES_USER=production_user
+POSTGRES_PASSWORD=secure_password
 ```
 
 ### Self-Hosted Behind Reverse Proxy
@@ -197,7 +175,6 @@ NO_PROXY=localhost,127.0.0.1
 ### High-Performance Deployment
 ```
 SUNRISE_NOTE_ENCRYPTION_KEY=your-secret-key
-SURREAL_COMMANDS_MAX_TASKS=10
 TTS_BATCH_SIZE=5
 API_CLIENT_TIMEOUT=600
 ```
@@ -243,14 +220,14 @@ env | grep -E "^[A-Z_]+=" | sort
 ## Quick Setup Checklist
 
 - [ ] Set `SUNRISE_NOTE_ENCRYPTION_KEY` in docker-compose.yml
-- [ ] Set database credentials (`SURREAL_*`)
+- [ ] Set database credentials (`POSTGRES_*`)
 - [ ] Start services
 - [ ] Open browser → Go to **Settings → API Keys**
 - [ ] **Add Credential** for your AI provider
 - [ ] **Test Connection** to verify
 - [ ] **Discover & Register Models**
 - [ ] Set `API_URL` if behind reverse proxy
-- [ ] Change `SURREAL_PASSWORD` in production
+- [ ] Change `POSTGRES_PASSWORD` in production
 - [ ] Try a test chat
 
 Done!

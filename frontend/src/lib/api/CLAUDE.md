@@ -67,7 +67,7 @@ const notes = await notesApi.list()
 
 ## Credentials Module (`credentials.ts`)
 
-Client functions for managing AI provider credentials (API keys, base URLs, endpoints) stored encrypted in SurrealDB.
+Client functions for managing AI provider credentials (API keys, base URLs, endpoints) stored encrypted in PostgreSQL.
 
 ### Type Definitions
 

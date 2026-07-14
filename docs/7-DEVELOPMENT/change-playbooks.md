@@ -22,7 +22,7 @@ Step-by-step guides for common types of changes in the Sunrise Note codebase. Ea
 | Step | File(s) | What to Do |
 |------|---------|------------|
 | 1 | `sunrise_note/domain/<model>.py` | Add field with type hint and default value. Follow existing patterns in the class. |
-| 2 | `migrations/NNN_<description>.surql` | Create migration. Use next number in sequence. `DEFINE FIELD` for new fields, `UPDATE` for backfilling existing records. |
+| 2 | `sunrise_note/database/migrations_pg/versions/NNN_<description>.py` | Create Alembic migration. Use `op.add_column()` for new fields, `op.execute()` for backfilling existing records. |
 | 3 | `api/models.py` | Add field to `*Create`, `*Update` (Optional), and `*Response` schemas. |
 | 4 | `frontend/src/lib/types/api.ts` | Add field to the corresponding TypeScript interface (`*Response`, `Create*Request`, `Update*Request`). |
 | 5 | Frontend component (if user-facing) | Display or edit the field in the relevant component. |
@@ -100,7 +100,7 @@ Step-by-step guides for common types of changes in the Sunrise Note codebase. Ea
 | Step | What to Do |
 |------|------------|
 | 1 | **Trace the data flow.** Start from where the user sees the problem (frontend) and trace backward: component → hook → API call → router → service → domain → database. |
-| 2 | **Identify where the chain breaks.** Use API docs to test the backend independently of the frontend. Use SurrealDB queries to check if data was persisted. |
+| 2 | **Identify where the chain breaks.** Use API docs to test the backend independently of the frontend. Use SQL queries to check if data was persisted. |
 | 3 | **Fix at the right layer.** Don't patch the symptom in the frontend if the bug is in the service. |
 | 4 | **Verify the full chain** after fixing. |
 | 5 | **Add tests** at the layer where the bug was. |
@@ -113,15 +113,15 @@ Step-by-step guides for common types of changes in the Sunrise Note codebase. Ea
 
 | Step | File(s) | What to Do |
 |------|---------|------------|
-| 1 | `migrations/NNN_<description>.surql` | Write SurrealQL. Use next number in sequence. Check existing migrations for patterns. |
+| 1 | `sunrise_note/database/migrations_pg/versions/NNN_<description>.py` | Write Alembic + SQLAlchemy migration. Use Alembic revision ordering. Check existing migrations for patterns. |
 | 2 | Domain model (if schema change) | Update field definitions to match. |
 | 3 | API schemas (if new/changed fields) | Update Pydantic models. |
 | 4 | **Verify:** Restart API and check logs | Migrations auto-run on startup. Look for errors in Loguru output. |
 
 **Important:**
-- Migrations are numbered and run in order
-- They're tracked in `_migrations` table — won't re-run
-- For destructive changes (DROP FIELD), consider data preservation
+- Migrations are managed by Alembic and run in order
+- They're tracked in the `alembic_version` table — won't re-run
+- For destructive changes (DROP COLUMN), consider data preservation
 - Test with existing data, not just empty database
 
 ---
@@ -182,8 +182,8 @@ Step-by-step guides for common types of changes in the Sunrise Note codebase. Ea
 | Layer | Location | Schema/Types | Tests |
 |-------|----------|-------------|-------|
 | Domain models | `sunrise_note/domain/` | Pydantic fields | `tests/` |
-| Database | `sunrise_note/database/repository.py` | SurrealQL | `tests/` |
-| Migrations | `migrations/*.surql` | SurrealQL | Auto-run on startup |
+| Database | `sunrise_note/database/repository.py` | SQL (asyncpg/SQLAlchemy) | `tests/` |
+| Migrations | `sunrise_note/database/migrations_pg/versions/*.py` | Alembic + SQLAlchemy | Auto-run on startup |
 | AI/LLM | `sunrise_note/ai/` | Esperanto types | `tests/` |
 | Graphs | `sunrise_note/graphs/` | TypedDict state | `tests/` |
 | Prompts | `prompts/**/*.jinja` | Jinja2 context | — |

@@ -16,11 +16,25 @@ All-in-one container setup. **Simpler than Docker Compose, but less flexible.**
 
 ## Quick Setup
 
+> **Note:** The single-container embedded database is deprecated with the migration to PostgreSQL. The single-container image now requires an external PostgreSQL (+ pgvector) database.
+
 ### For Local Testing (Docker)
 
 ```yaml
 # docker-compose.yml
 services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
+    restart: always
+
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest-single
     pull_policy: always
@@ -29,14 +43,11 @@ services:
       - "5055:5055"  # API
     environment:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
-      - SURREAL_URL=ws://localhost:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=root
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
     volumes:
       - ./data:/app/data          # Uploads, SQLite checkpoints
-      - ./surreal_data:/mydata    # SurrealDB database files (REQUIRED for persistence)
+    depends_on:
+      - postgres
     restart: always
 ```
 
@@ -47,10 +58,9 @@ docker compose up -d
 
 Access: `http://localhost:8502`
 
-> **⚠️ Persistence warning**: both volume mounts above are required. If you omit
-> `./surreal_data:/mydata`, the embedded SurrealDB database will be recreated
-> inside the container every time the container is rebuilt, and all notebooks,
-> sources, notes, and API credentials will appear to be lost.
+> **⚠️ Persistence warning**: keep the `./pg_data` volume and the `./data` volume
+> mounted. If `pg_data` is lost, the PostgreSQL database will be recreated empty,
+> and all notebooks, sources, notes, and API credentials will appear to be lost.
 >
 > Also keep `SUNRISE_NOTE_ENCRYPTION_KEY` identical across restarts. Credentials
 > are encrypted with this key in the database; changing it will make existing
@@ -67,28 +77,28 @@ Then configure your AI provider:
 **PikaPods:**
 1. Click "New App"
 2. Search "Sunrise Note"
-3. Set environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY`)
+3. Set environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY` and `POSTGRES_URL`)
 4. Click "Deploy"
 5. Open the app → Go to **Settings → API Keys** to configure your AI provider
 
 **Railway:**
 1. Create new project
 2. Add `sunrise-cn/sunrise-note:v1-latest-single`
-3. Set environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY`)
+3. Set environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY` and `POSTGRES_URL`)
 4. Deploy
 5. Open the app → Go to **Settings → API Keys** to configure your AI provider
 
 **Render:**
 1. Create new Web Service
 2. Use Docker image: `sunrise-cn/sunrise-note:v1-latest-single`
-3. Set environment variables in dashboard (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY`)
+3. Set environment variables in dashboard (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY` and `POSTGRES_URL`)
 4. Configure persistent disk for `/app/data` and `/mydata`
 
 **DigitalOcean App Platform:**
 1. Create new app from Docker Hub
 2. Use image: `sunrise-cn/sunrise-note:v1-latest-single`
 3. Set port to 8502
-4. Add environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY`)
+4. Add environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY` and `POSTGRES_URL`)
 5. Configure persistent storage
 
 **Heroku:**
@@ -103,7 +113,7 @@ heroku config:set SUNRISE_NOTE_ENCRYPTION_KEY=your-secret-key
 1. Add new service → Docker Image
 2. Image: `sunrise-cn/sunrise-note:v1-latest-single`
 3. Port: 8502
-4. Add environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY`)
+4. Add environment variables (at minimum: `SUNRISE_NOTE_ENCRYPTION_KEY` and `POSTGRES_URL`)
 5. Enable persistent volumes
 6. Coolify handles HTTPS automatically
 
@@ -114,11 +124,10 @@ heroku config:set SUNRISE_NOTE_ENCRYPTION_KEY=your-secret-key
 | Variable | Purpose | Example |
 |----------|---------|---------|
 | `SUNRISE_NOTE_ENCRYPTION_KEY` | Encryption key for credentials (required) | `my-secret-key` |
-| `SURREAL_URL` | Database | `ws://localhost:8000/rpc` |
-| `SURREAL_USER` | DB user | `root` |
-| `SURREAL_PASSWORD` | DB password | `root` |
-| `SURREAL_NAMESPACE` | DB namespace | `sunrise_note` |
-| `SURREAL_DATABASE` | DB name | `sunrise_note` |
+| `POSTGRES_URL` | Database connection (required) | `postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note` |
+| `POSTGRES_USER` | Database user | `sunrise` |
+| `POSTGRES_PASSWORD` | Database password | `sunrise` |
+| `POSTGRES_DB` | Database name | `sunrise_note` |
 | `API_URL` | External URL (for remote access) | `https://myapp.example.com` |
 
 AI provider API keys are configured via the **Settings → API Keys** UI after deployment.

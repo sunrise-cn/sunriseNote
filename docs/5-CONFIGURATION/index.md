@@ -9,7 +9,7 @@ Configuration is how you customize Sunrise Note for your specific setup. This se
 Three things:
 
 1. **AI Provider** — Which LLM/embedding service you're using (OpenAI, Anthropic, Ollama, etc.)
-2. **Database** — How to connect to SurrealDB (usually pre-configured)
+2. **Database** — How to connect to PostgreSQL (+ pgvector) (usually pre-configured)
 3. **Server** — API URL, ports, timeouts (usually auto-detected)
 
 ---
@@ -71,19 +71,18 @@ Loaded by: docker-compose.yml
 All of the settings provided below are to be placed inside your environment file (.env or docker.env depending on your setup).
 
 
-###  Surreal Database
+###  PostgreSQL Database
 
 This is the database used by the app.
 
 ```
-SURREAL_URL=ws://surrealdb:8000/rpc
-SURREAL_USER=root
-SURREAL_PASSWORD=root  # Change in production!
-SURREAL_NAMESPACE=sunrise_note
-SURREAL_DATABASE=sunrise_note
+POSTGRES_URL=postgresql://postgres:5432/sunrise_note
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres  # Change in production!
+POSTGRES_DB=sunrise_note
 ```
 
-> The only thing that is critical to not miss is the hostname in the `SURREAL_URL`. Check what URL to use based on your deployment, [here](database.md).
+> The only thing that is critical to not miss is the hostname in the `POSTGRES_URL`. Check what URL to use based on your deployment, [here](database.md).
 
 
 ### AI Provider (Credentials)
@@ -171,17 +170,17 @@ SUNRISE_NOTE_ENCRYPTION_KEY=my-secret-key
 - OpenAI-compatible configuration
 
 ### [Database](database.md)
-- SurrealDB setup
+- PostgreSQL setup
 - Connection strings
-- Database vs. namespace
-- Running your own SurrealDB
+- Database configuration
+- Running your own PostgreSQL
 
 ### [Advanced](advanced.md)
 - Ports and networking
 - Timeouts and concurrency
 - SSL/security
 - Retry configuration
-- Worker concurrency
+- Concurrency tuning
 - Language models & embeddings
 - Speech-to-text & text-to-speech
 - Debugging and logging
@@ -292,7 +291,7 @@ After configuration, verify it works:
 |---------|---------|-----|
 | No credential configured | Models not available | Add credential in Settings → API Keys |
 | Missing encryption key | Can't save credentials | Set SUNRISE_NOTE_ENCRYPTION_KEY |
-| Wrong database URL | Can't start API | Check SURREAL_URL format |
+| Wrong database URL | Can't start API | Check POSTGRES_URL format |
 | Expose port 5055 | "Can't connect to server" | Expose 5055 in docker-compose |
 | Typo in env var | Settings ignored | Check spelling (case-sensitive!) |
 | Don't restart | Old config still used | Restart services after env changes |

@@ -31,14 +31,17 @@ Create a new folder `sunrise-note-local` and add this file:
 **docker-compose.yml**:
 ```yaml
 services:
-  surrealdb:
-    image: surrealdb/surrealdb:v2
-    command: start --user root --pass password --bind 0.0.0.0:8000 rocksdb:/mydata/mydatabase.db
-    user: root
+  postgres:
+    image: pgvector/pgvector:pg17
+    environment:
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     ports:
-      - "8000:8000"
+      - "5432:5432"
     volumes:
-      - ./surreal_data:/mydata
+      - ./pg_data:/var/lib/postgresql/data
+    restart: always
 
   sunrise_note:
     image: sunrise-cn/sunrise-note:v1-latest
@@ -51,18 +54,14 @@ services:
       - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
 
       # Database (required)
-      - SURREAL_URL=ws://surrealdb:8000/rpc
-      - SURREAL_USER=root
-      - SURREAL_PASSWORD=password
-      - SURREAL_NAMESPACE=sunrise_note
-      - SURREAL_DATABASE=sunrise_note
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
 
       # Ollama (required when running Ollama via Docker, as in this compose file)
       - OLLAMA_BASE_URL=http://ollama:11434
     volumes:
       - ./notebook_data:/app/data
     depends_on:
-      - surrealdb
+      - postgres
     restart: always
 
   ollama:

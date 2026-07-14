@@ -7,7 +7,7 @@
 - **Python 3.11+** - [下载](https://www.python.org/)
 - **Node.js 18+** - [下载](https://nodejs.org/)
 - **Git** - [下载](https://git-scm.com/)
-- **Docker**（用于 SurrealDB）- [下载](https://docker.com/)
+- **Docker**（用于 PostgreSQL）- [下载](https://docker.com/)
 - **uv**（Python 包管理器）- `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - OpenAI 或类似 API 密钥（或使用免费的 Ollama）
 
@@ -45,12 +45,12 @@ uv sync
 
 > **注意**：在 Conda 环境中安装 `uv` 可确保 `make start-all` 和 `make api` 等命令正常工作。
 
-### 3. 启动 SurrealDB
+### 3. 启动 PostgreSQL
 
 ```bash
 # 终端 1
 make database
-# 或：docker compose up surrealdb
+# 或：docker compose up postgres
 ```
 
 ### 4. 设置环境变量
@@ -71,17 +71,11 @@ make api
 # 或：uv run --env-file .env uvicorn api.main:app --host 0.0.0.0 --port 5055
 ```
 
-### 6. 启动 Worker
+### 6. Worker
 
-来源和笔记处理（内容提取、嵌入、洞察）以后台任务形式派发，由**单独的 worker** 进程消费。没有它，所有来源都会卡在 `Source processing status: CommandStatus.NEW`。
+来源和笔记处理（内容提取、嵌入、洞察）以后台任务形式派发，由 **API 进程** 自身消费。worker 已集成到 API 中，无需单独启动 worker。
 
-```bash
-# 终端 3
-make worker
-# 或：uv run --env-file .env surreal-commands-worker --import-modules commands
-```
-
-> `make start-all` 会同时启动 Database + API + Worker + Frontend；上面的步骤单独运行各进程，方便查看每个进程的日志。
+> `make start-all` 会同时启动 Database + API + Frontend；上面的步骤单独运行各进程，方便查看每个进程的日志。
 
 ### 7. 启动前端
 
@@ -94,7 +88,7 @@ cd frontend && npm install && npm run dev
 
 - **前端**：http://localhost:3000
 - **API 文档**：http://localhost:5055/docs
-- **数据库**：http://localhost:8000
+- **数据库**：postgresql+asyncpg://sunrise:sunrise@localhost:5432/sunrise_note
 
 ### 9. 配置 AI 提供商
 
@@ -160,8 +154,8 @@ uv sync --python 3.11  # 使用特定版本
 ### 数据库连接错误
 
 ```bash
-docker ps  # 检查 SurrealDB 是否运行
-docker logs surrealdb  # 查看日志
+docker ps  # 检查 PostgreSQL 是否运行
+docker logs postgres  # 查看日志
 ```
 
 ### 端口 5055 已被占用

@@ -23,7 +23,7 @@ This guide documents how to install and run [Sunrise Note](https://github.com/su
 | Python 3.12+ | Via uv (installed automatically) | Yes      |
 | Node.js 18+  | `winget install OpenJS.NodeJS`   | Yes      |
 | uv           | `pip install uv`                 | Yes      |
-| SurrealDB    | `scoop install surrealdb`        | Yes      |
+| PostgreSQL (+ pgvector) | [PostgreSQL Windows installer](https://www.postgresql.org/download/windows/) + [pgvector](https://github.com/pgvector/pgvector?tab=readme-ov-file#windows) | Yes      |
 
 ## Quick Start
 
@@ -43,10 +43,10 @@ This guide documents how to install and run [Sunrise Note](https://github.com/su
 
    - Add your API keys
 
-   - **CRITICAL:** Change `SURREAL_URL` from `localhost` to `127.0.0.1`:
+   - **CRITICAL:** Use `127.0.0.1` in `POSTGRES_URL` (not `localhost`):
 
      ```env
-     SURREAL_URL="ws://127.0.0.1:8000/rpc"
+     POSTGRES_URL="postgresql+asyncpg://sunrise:sunrise@127.0.0.1:5432/sunrise_note"
      ```
 
 3. **Edit `start-sunrise-note.bat`:**
@@ -66,7 +66,7 @@ YourProjectsFolder\
 │   ├── commands\            # Worker command modules
 │   └── .env                 # Your configuration
 ├── sunrise-note-data\      # Data storage (SEPARATE from code!)
-│   ├── surrealdb\           # Database files
+│   ├── pg_data\             # PostgreSQL database files
 │   ├── uploads\             # Uploaded documents
 │   └── sqlite-db\           # LangGraph checkpoints
 └── start-sunrise-note.bat  # Launcher script
@@ -106,36 +106,29 @@ uv run python run_api.py
 WARNING: Database health check timed out after 2 seconds
 ```
 
-Frontend shows "Database is offline" even though SurrealDB is running.
+Frontend shows "Database is offline" even though PostgreSQL is running.
 
-**Cause:** `.env` uses `localhost` but SurrealDB binds to `127.0.0.1`.
+**Cause:** `.env` uses `localhost` but PostgreSQL resolves differently than `127.0.0.1` on Windows.
 
 **Solution:** In `.env`, change:
 
 ```env
 # Wrong:
-SURREAL_URL="ws://localhost:8000/rpc"
+POSTGRES_URL="postgresql+asyncpg://sunrise:sunrise@localhost:5432/sunrise_note"
 
 # Correct:
-SURREAL_URL="ws://127.0.0.1:8000/rpc"
+POSTGRES_URL="postgresql+asyncpg://sunrise:sunrise@127.0.0.1:5432/sunrise_note"
 ```
 
-### Issue 3: Worker "Failed to canonicalize script path"
+### Issue 3: Worker Not Running
 
 **Symptom:**
 
-```
-Failed to canonicalize script path
-```
+Sources stay stuck at `Source processing status: CommandStatus.NEW`.
 
-**Cause:** The `surreal-commands-worker.exe` can't find the Python `commands` module.
+**Cause:** Older versions required a separate worker process.
 
-**Solution:** Use Python module invocation with PYTHONPATH:
-
-```batch
-set PYTHONPATH=%ROOT%
-uv run --env-file .env python -m surreal_commands.cli.worker --import-modules commands
-```
+**Solution:** The worker is now integrated into the API process. Make sure the API is running; no separate worker window is needed.
 
 ### Issue 4: DATA_FOLDER Path Parsing Error
 
@@ -172,11 +165,7 @@ DATA_FOLDER = os.environ.get("DATA_FOLDER", "./data")
 
 ```env
 # Database - MUST use 127.0.0.1!
-SURREAL_URL="ws://127.0.0.1:8000/rpc"
-SURREAL_USER="root"
-SURREAL_PASSWORD="root"
-SURREAL_NAMESPACE="sunrise_note"
-SURREAL_DATABASE="sunrise_note"
+POSTGRES_URL="postgresql+asyncpg://sunrise:sunrise@127.0.0.1:5432/sunrise_note"
 
 # API Keys (uncomment and fill in)
 OPENAI_API_KEY=your-key-here
@@ -210,17 +199,17 @@ Then restart all services. Your `.env` and data are preserved.
 
 ## Services & Ports
 
-| Service   | Port | URL                        |
-| --------- | ---- | -------------------------- |
-| SurrealDB | 8000 | ws://127.0.0.1:8000        |
-| API       | 5055 | http://127.0.0.1:5055/docs |
-| Frontend  | 3000 | http://127.0.0.1:3000      |
+| Service    | Port | URL                                   |
+| ---------- | ---- | ------------------------------------- |
+| PostgreSQL | 5432 | postgresql+asyncpg://127.0.0.1:5432   |
+| API        | 5055 | http://127.0.0.1:5055/docs            |
+| Frontend   | 3000 | http://127.0.0.1:3000                 |
 
 ## Troubleshooting
 
 ### Services won't start
 
-- Check if ports are in use: `netstat -ano | findstr :8000`
+- Check if ports are in use: `netstat -ano | findstr :5432`
 - Kill existing processes: `taskkill /F /PID <pid>`
 
 ### Frontend can't connect to API
@@ -228,10 +217,10 @@ Then restart all services. Your `.env` and data are preserved.
 - Verify API is running: http://127.0.0.1:5055/docs
 - Check `.env` has `API_URL=http://localhost:5055`
 
-### Worker not processing commands
+### Background jobs not processing
 
-- Check Worker window for errors
-- Verify PYTHONPATH is set in startup script
+- Check the API window/logs for errors
+- The worker is integrated into the API process, so no separate worker is needed
 
 ## Contributing
 

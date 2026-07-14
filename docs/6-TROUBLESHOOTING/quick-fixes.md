@@ -273,8 +273,8 @@ df -h
 **Solution (1 minute):**
 
 ```bash
-# In .env, reduce concurrency:
-SURREAL_COMMANDS_MAX_TASKS=2
+# In .env, increase connection timeout or reduce concurrent operations:
+API_CLIENT_TIMEOUT=300
 
 # Then restart:
 docker compose restart
@@ -286,7 +286,7 @@ docker compose restart
 
 ## #11: Slow Startup or Download Timeouts (China/Slow Networks)
 
-**Symptom:** Container crashes on startup, worker enters FATAL state, or pip/uv downloads fail
+**Symptom:** Container crashes on startup, API fails to connect to PostgreSQL, or pip/uv downloads fail
 
 **Cause:** Slow network or restricted access to Python package repositories
 

@@ -2,6 +2,8 @@
 
 本指南面向 Sunrise Note 的开发者。终端用户文档请参见 [README.md](README.md) 和 [docs/](docs/)。
 
+> **注意**：单容器内嵌数据库已随迁移至 PostgreSQL 弃用。开发环境请使用外部 PostgreSQL + pgvector 服务。
+
 ## 开发快速开始
 
 ```bash
@@ -19,6 +21,8 @@ uv sync
 # 4. 启动所有服务（开发环境推荐）
 make start-all
 ```
+
+`make start-all` 会启动 PostgreSQL（端口 5432）、FastAPI（端口 5055）和 Next.js 前端（端口 3000）；命令队列 worker 已集成到 API 进程，无需单独启动。
 
 ## 开发工作流选择
 
@@ -43,16 +47,15 @@ make start-all
 # 启动数据库
 make database
 
-# 启动所有服务（DB + API + Worker + Frontend）
+# 启动所有服务（DB + API + Frontend）
 make start-all
 ```
 
 ### 这会做什么
 
-1. 在 Docker 中启动 SurrealDB（端口 8000）
-2. 启动 FastAPI 后端（端口 5055）
-3. 启动后台 worker（surreal-commands）
-4. 启动 Next.js 前端（端口 3000）
+1. 在 Docker 中启动 PostgreSQL + pgvector（端口 5432）
+2. 启动 FastAPI 后端（端口 5055），命令队列 worker 已集成到 API 进程
+3. 启动 Next.js 前端（端口 3000）
 
 ### 单独启动服务
 
@@ -65,9 +68,6 @@ make api
 
 # 仅前端
 make frontend
-
-# 仅 worker
-make worker
 ```
 
 ### 检查状态
@@ -288,10 +288,10 @@ Sunrise Note 支持国际化。添加新语言步骤：
 
 数据库迁移在 API 启动时**自动运行**。
 
-1. 创建迁移文件：`migrations/XXX_description.surql`
-2. 编写 SurrealQL schema 变更
-3. （可选）创建回滚：`migrations/XXX_description_down.surql`
-4. 重启 API - 迁移在启动时运行
+1. 使用 Alembic 生成迁移：`uv run alembic revision --autogenerate -m "description"`
+2. 在 `sunrise_note/database/migrations_pg/versions/` 中检查生成的 SQLAlchemy 迁移
+3. 必要时手动调整迁移脚本
+4. 重启 API - Alembic 迁移在启动时运行
 
 ---
 
@@ -304,10 +304,10 @@ Sunrise Note 支持国际化。添加新语言步骤：
 make status
 
 # 检查数据库
-docker compose ps surrealdb
+docker compose ps postgres
 
 # 查看日志
-docker compose logs surrealdb
+docker compose logs postgres
 
 # 重启所有
 make stop-all
@@ -320,7 +320,7 @@ make start-all
 # 查找占用端口的进程
 lsof -i :5055
 lsof -i :3000
-lsof -i :8000
+lsof -i :5432
 
 # 结束卡住进程
 make stop-all
@@ -329,11 +329,11 @@ make stop-all
 ### 数据库连接问题
 
 ```bash
-# 验证 SurrealDB 是否运行
-docker compose ps surrealdb
+# 验证 PostgreSQL 是否运行
+docker compose ps postgres
 
 # 检查 .env 中的连接设置
-cat .env | grep SURREAL
+cat .env | grep POSTGRES
 ```
 
 ### Docker 构建失败
@@ -361,8 +361,8 @@ sunrise-note/
 │   ├── domain/            # 领域模型
 │   ├── graphs/            # LangGraph 工作流
 │   ├── ai/                # AI 提供商集成
-│   └── database/          # SurrealDB 操作
-├── migrations/             # 数据库迁移
+│   └── database/          # PostgreSQL + pgvector 操作与 Alembic 迁移
+├── sunrise_note/database/migrations_pg/  # Alembic + SQLAlchemy 数据库迁移
 ├── tests/                  # 测试套件
 ├── docs/                   # 用户文档
 └── Makefile               # 开发命令
@@ -381,11 +381,7 @@ sunrise-note/
 
 ```bash
 # .env 文件
-SURREAL_URL=ws://localhost:8000
-SURREAL_USER=root
-SURREAL_PASS=root
-SURREAL_DB=sunrise_note
-SURREAL_NS=production
+POSTGRES_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/sunrise_note
 
 # AI 提供商（至少需要一个）
 OPENAI_API_KEY=sk-...
@@ -403,7 +399,7 @@ ANTHROPIC_API_KEY=sk-ant-...
 ### 加速本地开发
 
 1. **日常使用 `make start-all`** 而不是 Docker
-2. **保持 SurrealDB 运行** 在会话之间（`make database`）
+2. **保持 PostgreSQL 运行** 在会话之间（`make database`）
 3. **仅在测试 Dockerfile 改动时使用 `make docker-build-local`**
 4. **准备发布前跳过多平台构建**
 

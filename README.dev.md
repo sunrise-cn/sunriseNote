@@ -10,7 +10,7 @@
   <p align="center">
     <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white&labelColor=1a1a1a" alt="Python"></a>
     <a href="https://nextjs.org/"><img src="https://img.shields.io/badge/Next.js-16-000000?style=for-the-badge&logo=next.js&logoColor=white&labelColor=1a1a1a" alt="Next.js"></a>
-    <a href="https://surrealdb.com/"><img src="https://img.shields.io/badge/SurrealDB-v2-FF5E00?style=for-the-badge&logo=databricks&logoColor=white&labelColor=1a1a1a" alt="SurrealDB"></a>
+    <a href="https://www.postgresql.org/"><img src="https://img.shields.io/badge/PostgreSQL-17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white&labelColor=1a1a1a" alt="PostgreSQL"></a>
     <a href="https://www.langchain.com/"><img src="https://img.shields.io/badge/LangGraph-Workflow-3A3A3A?style=for-the-badge&logo=chainlink&logoColor=white&labelColor=1a1a1a" alt="LangGraph"></a>
   </p>
 
@@ -29,7 +29,7 @@
 - Python 3.11+
 - Node.js 20+
 - [uv](https://docs.astral.sh/uv/) 包管理器
-- Docker Desktop（用于 SurrealDB）
+- Docker Desktop（用于 PostgreSQL + pgvector）
 
 ### 一键启动
 
@@ -47,7 +47,7 @@ make start-all
 服务启动后：
 - 前端：**http://localhost:3000**
 - API 文档：**http://localhost:5055/docs**
-- 数据库：**ws://localhost:8000**
+- 数据库：**postgresql://localhost:5432/sunrise_note**
 
 ---
 
@@ -56,7 +56,7 @@ make start-all
 | 命令 | 作用 |
 |---|---|
 | `make start-all` | 启动全部服务（推荐日常开发） |
-| `make database` | 仅启动 SurrealDB |
+| `make database` | 仅启动 PostgreSQL |
 | `make api` | 仅启动 FastAPI 后端 |
 | `make frontend` | 仅启动 Next.js 前端 |
 | `make worker` | 仅启动后台 Worker |
@@ -92,10 +92,10 @@ make clean-cache       # 清理缓存
 
 ### 添加数据库迁移
 
-1. 创建 `migrations/XXX_description.surql`
-2. 编写 SurrealQL 变更
-3. （可选）创建 `migrations/XXX_description_down.surql` 回滚
-4. 重启 API，迁移自动执行
+1. 使用 Alembic 生成迁移：`uv run alembic revision --autogenerate -m "description"`
+2. 在 `sunrise_note/database/migrations_pg/versions/` 中检查生成的 SQLAlchemy 迁移
+3. 必要时手动调整迁移脚本
+4. 重启 API，Alembic 迁移在启动时自动执行
 
 ---
 
@@ -107,11 +107,11 @@ sunriseNote/
 ├── frontend/             # Next.js + React 前端
 ├── sunrise_note/         # Python 核心库
 │   ├── ai/               # AI 提供商集成（Esperanto / ModelManager）
-│   ├── database/         # SurrealDB 异步操作与迁移
+│   ├── database/         # PostgreSQL + pgvector 异步操作与 Alembic 迁移
 │   ├── domain/           # 领域模型与仓库
 │   └── graphs/           # LangGraph 工作流
 ├── commands/             # 异步命令与任务
-├── migrations/           # SurrealQL 迁移文件
+├── sunrise_note/database/migrations_pg/  # Alembic + SQLAlchemy 迁移文件
 ├── prompts/              # Jinja2 提示词模板
 ├── tests/                # 测试套件
 └── docs/                 # 用户与开发文档
@@ -133,11 +133,7 @@ sunriseNote/
 本地开发最小配置：
 
 ```bash
-SURREAL_URL=ws://localhost:8000
-SURREAL_USER=root
-SURREAL_PASS=root
-SURREAL_NS=sunrise_note
-SURREAL_DB=sunrise_note
+POSTGRES_URL=postgresql+asyncpg://postgres:postgres@localhost:5432/sunrise_note
 
 # 至少配置一个 AI 提供商
 OPENAI_API_KEY=sk-...
@@ -154,8 +150,8 @@ OPENAI_API_KEY=sk-...
 
 ```bash
 make status                         # 查看运行状态
-docker compose ps surrealdb         # 检查数据库容器
-docker compose logs surrealdb       # 查看数据库日志
+docker compose ps postgres          # 检查数据库容器
+docker compose logs postgres        # 查看数据库日志
 make stop-all && make start-all     # 重启全部
 ```
 
@@ -164,14 +160,14 @@ make stop-all && make start-all     # 重启全部
 ```bash
 lsof -i :5055   # API 端口
 lsof -i :3000   # 前端端口
-lsof -i :8000   # 数据库端口
+lsof -i :5432   # 数据库端口
 ```
 
 ### 数据库连接失败
 
 ```bash
-docker compose ps surrealdb
-grep SURREAL .env
+docker compose ps postgres
+grep POSTGRES .env
 ```
 
 ### Docker 构建失败

@@ -13,19 +13,19 @@ We follow coordinated vulnerability disclosure and will work with you on a fix b
 
 ---
 
-## Database Queries (SurrealQL Injection)
+## Database Queries (SQL Injection)
 
-**Rule: Never interpolate user input into SurrealQL queries via f-strings.**
+**Rule: Never interpolate user input into SQL queries via f-strings.**
 
-SurrealQL injection is the equivalent of SQL injection. User-controlled values must be passed as parameterized bind variables using `$variable` syntax.
+User-controlled values must be passed as parameterized bind variables using `:variable` syntax.
 
 ### Parameterized queries (safe)
 
 ```python
 # Good: parameterized query
 result = await repo_query(
-    "SELECT * FROM source WHERE id = $id",
-    {"id": ensure_record_id(source_id)}
+    "SELECT * FROM source WHERE id = :id",
+    {"id": source_id}
 )
 ```
 
@@ -38,7 +38,7 @@ result = await repo_query(f"SELECT * FROM source WHERE id = {source_id}")
 
 ### ORDER BY and other clauses that can't be parameterized
 
-`ORDER BY`, `LIMIT`, and similar clauses typically cannot accept bind variables in SurrealDB. Use **allowlist validation** instead:
+`ORDER BY`, `LIMIT`, and similar clauses typically cannot accept bind variables in PostgreSQL. Use **allowlist validation** instead:
 
 ```python
 # Good: validate against allowlist, then interpolate
@@ -58,7 +58,7 @@ See `api/routers/sources.py` for the reference implementation of sort parameter 
 
 ### Checklist
 
-- [ ] All user-provided values use `$variable` binding
+- [ ] All user-provided values use `:variable` binding
 - [ ] Any f-string in a query only contains validated/hardcoded values
 - [ ] `ORDER BY`, `LIMIT`, etc. use allowlist validation
 - [ ] Database values used in subsequent queries are also parameterized (prevents second-order injection)
@@ -154,7 +154,7 @@ The default CORS configuration allows all origins (`allow_origins=["*"]`). This 
 
 ### Encryption key
 
-`SUNRISE_NOTE_ENCRYPTION_KEY` is used to encrypt API keys stored in SurrealDB. In production:
+`SUNRISE_NOTE_ENCRYPTION_KEY` is used to encrypt API keys stored in PostgreSQL. In production:
 
 - Set a strong, unique key (do not use the default)
 - Use Docker secrets via `SUNRISE_NOTE_ENCRYPTION_KEY_FILE` when possible
@@ -172,7 +172,7 @@ The default CORS configuration allows all origins (`allow_origins=["*"]`). This 
 
 When reviewing PRs, check for:
 
-1. **Query injection**: Any f-string containing user input in a SurrealQL query
+1. **Query injection**: Any f-string containing user input in a SQL query
 2. **Template injection**: User-provided strings passed to Jinja2 without sandboxing
 3. **Path traversal**: User-provided filenames or paths used without sanitization
 4. **Information disclosure**: Error messages that expose internal paths, stack traces, or configuration
@@ -187,7 +187,7 @@ These vulnerabilities were reported by CERT-EU and are documented here as learni
 
 | Version | Vulnerability | Severity | Advisory |
 |---------|--------------|----------|----------|
-| <= 1.8.2 | SurrealDB injection via `order_by` parameter | High (8.7) | [GHSA-5wj9-f8q5-8f9c](https://github.com/sunrise-cn/sunriseNote/security/advisories/GHSA-5wj9-f8q5-8f9c) |
+| <= 1.8.2 | SQL injection via `order_by` parameter | High (8.7) | [GHSA-5wj9-f8q5-8f9c](https://github.com/sunrise-cn/sunriseNote/security/advisories/GHSA-5wj9-f8q5-8f9c) |
 | <= 1.8.3 | RCE via Jinja2 SSTI in transformations | Critical (9.2) | [GHSA-f35w-wx37-26q7](https://github.com/sunrise-cn/sunriseNote/security/advisories/GHSA-f35w-wx37-26q7) |
 | <= 1.8.3 | Arbitrary file write via path traversal | High (7.0) | [GHSA-x4q2-89g5-594v](https://github.com/sunrise-cn/sunriseNote/security/advisories/GHSA-x4q2-89g5-594v) |
 | <= 1.8.3 | Arbitrary file read via LFI | High (8.2) | [GHSA-842v-h4cj-r646](https://github.com/sunrise-cn/sunriseNote/security/advisories/GHSA-842v-h4cj-r646) |

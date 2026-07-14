@@ -10,9 +10,9 @@ Performance tuning, debugging, and advanced features.
 
 ```env
 # Max concurrent database operations (default: 5)
-# Increase: Faster processing, more conflicts
-# Decrease: Slower, fewer conflicts
-SURREAL_COMMANDS_MAX_TASKS=5
+# Increase: Faster processing, more connection load
+# Decrease: Slower, fewer connections
+# Tuned via SQLAlchemy async pool; no separate worker needed
 ```
 
 **Guidelines:**
@@ -20,22 +20,7 @@ SURREAL_COMMANDS_MAX_TASKS=5
 - CPU: 4 cores → 5 tasks (default)
 - CPU: 8+ cores → 10-20 tasks
 
-Higher concurrency = more throughput but more database conflicts (retries handle this).
-
-### Retry Strategy
-
-```env
-# How to wait between retries
-SURREAL_COMMANDS_RETRY_WAIT_STRATEGY=exponential_jitter
-
-# Options:
-# - exponential_jitter (recommended)
-# - exponential
-# - fixed
-# - random
-```
-
-For high-concurrency deployments, use `exponential_jitter` to prevent thundering herd.
+Higher concurrency = more throughput but more database connections.
 
 ### Timeout Tuning
 
@@ -84,21 +69,27 @@ Lower = slower but more stable. Higher = faster but more load on provider.
 
 ```bash
 # Start with debug logging
-RUST_LOG=debug  # For Rust components
 LOGLEVEL=DEBUG  # For Python components
+```
+
+For PostgreSQL query logging, configure the server in `postgresql.conf`:
+```bash
+log_statement=all
+log_min_duration_statement=100
 ```
 
 ### Debug Specific Components
 
 ```bash
-# Only surreal operations
-RUST_LOG=surrealdb=debug
+# PostgreSQL query logging (server-side, in postgresql.conf)
+log_statement=all
+log_min_duration_statement=100
 
 # Only langchain
 LOGLEVEL=langchain:debug
 
 # Only specific module
-RUST_LOG=sunrise_note::database=debug
+LOGLEVEL=sunrise_note.database:debug
 ```
 
 ### LangSmith Tracing
@@ -124,7 +115,7 @@ Then visit https://smith.langchain.com to see traces.
 Frontend: 8502 (Docker deployment)
 Frontend: 3000 (Development from source)
 API: 5055
-SurrealDB: 8000
+PostgreSQL: 5432
 ```
 
 ### Changing Frontend Port
@@ -158,18 +149,24 @@ Access API directly: `http://localhost:5056/docs`
 
 **Note:** When changing API port, you must set `API_URL` explicitly since auto-detection assumes port 5055.
 
-### Changing SurrealDB Port
+### Changing PostgreSQL Port
 
 ```yaml
 services:
-  surrealdb:
+  postgres:
+    image: pgvector/pgvector:pg17
     ports:
-      - "8001:8000"  # Change from 8000 to 8001
+      - "5433:5432"  # Change from 5432 to 5433
     environment:
-      - SURREAL_URL=ws://surrealdb:8001/rpc  # Update connection URL
+      - POSTGRES_DB=sunrise_note
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_URL=postgresql://postgres:5433/sunrise_note  # Update connection URL
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
 ```
 
-**Important:** Internal Docker network uses container name (`surrealdb`), not `localhost`.
+**Important:** Internal Docker network uses container name (`postgres`), not `localhost`.
 
 ---
 
@@ -221,8 +218,8 @@ When using OpenAI-Compatible providers, you can configure per-service URLs in a 
 
 ```env
 # Don't use defaults in production
-SURREAL_USER=your_secure_username
-SURREAL_PASSWORD=$(openssl rand -base64 32)  # Generate secure password
+POSTGRES_USER=your_secure_username
+POSTGRES_PASSWORD=$(openssl rand -base64 32)  # Generate secure password
 ```
 
 ### Add Password Protection
@@ -244,7 +241,7 @@ API_URL=https://mynotebook.example.com
 Restrict access to your Sunrise Note:
 - Port 8502 (frontend): Only from your IP
 - Port 5055 (API): Only from frontend
-- Port 8000 (SurrealDB): Never expose to internet
+- Port 5432 (PostgreSQL): Never expose to internet
 
 ---
 
@@ -285,21 +282,18 @@ AI provider API keys are configured via **Settings → API Keys** (not environme
 
 ### Database
 ```env
-SURREAL_URL
-SURREAL_USER
-SURREAL_PASSWORD
-SURREAL_NAMESPACE
-SURREAL_DATABASE
+POSTGRES_URL
+POSTGRES_USER
+POSTGRES_PASSWORD
+POSTGRES_DB
 ```
 
 ### Performance
 ```env
-SURREAL_COMMANDS_MAX_TASKS
-SURREAL_COMMANDS_RETRY_ENABLED
-SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS
-SURREAL_COMMANDS_RETRY_WAIT_STRATEGY
-SURREAL_COMMANDS_RETRY_WAIT_MIN
-SURREAL_COMMANDS_RETRY_WAIT_MAX
+# Concurrency is handled by the API process; no separate worker variables needed
+API_CLIENT_TIMEOUT
+ESPERANTO_LLM_TIMEOUT
+TTS_BATCH_SIZE
 ```
 
 ### API Settings
@@ -348,7 +342,7 @@ curl -X POST http://localhost:5055/api/chat \
 env | grep SUNRISE_NOTE_ENCRYPTION_KEY
 
 # Verify database connection
-python -c "import os; print(os.getenv('SURREAL_URL'))"
+python -c "import os; print(os.getenv('POSTGRES_URL'))"
 ```
 
 ---
@@ -358,21 +352,20 @@ python -c "import os; print(os.getenv('SURREAL_URL'))"
 ### High Memory Usage
 
 ```env
-# Reduce concurrency
-SURREAL_COMMANDS_MAX_TASKS=2
-
 # Reduce TTS batch size
 TTS_BATCH_SIZE=1
+
+# Lower database connection pool usage
+API_CLIENT_TIMEOUT=300
 ```
 
 ### High CPU Usage
 
 ```env
-# Check worker count
-SURREAL_COMMANDS_MAX_TASKS
+# Check concurrent operations
+API_CLIENT_TIMEOUT
 
-# Reduce if maxed out:
-SURREAL_COMMANDS_MAX_TASKS=5
+# Reduce if maxed out by lowering request concurrency in the UI
 ```
 
 ### Slow Responses
@@ -380,19 +373,14 @@ SURREAL_COMMANDS_MAX_TASKS=5
 ```env
 # Check timeout settings
 API_CLIENT_TIMEOUT=300
-
-# Check retry config
-SURREAL_COMMANDS_RETRY_MAX_ATTEMPTS=3
 ```
 
-### Database Conflicts
+### Database Connection Errors
 
 ```env
-# Reduce concurrency
-SURREAL_COMMANDS_MAX_TASKS=3
-
-# Use jitter strategy
-SURREAL_COMMANDS_RETRY_WAIT_STRATEGY=exponential_jitter
+# Reduce concurrent operations
+# PostgreSQL connection limit may be reached; lower concurrent uploads/chats
+API_CLIENT_TIMEOUT=300
 ```
 
 ---
@@ -404,7 +392,7 @@ SURREAL_COMMANDS_RETRY_WAIT_STRATEGY=exponential_jitter
 | Path | Contents |
 |------|----------|
 | `./data` or `/app/data` | Uploads, podcasts, checkpoints |
-| `./surreal_data` or `/mydata` | SurrealDB database files |
+| `./pg_data` | PostgreSQL database files |
 
 ### Quick Backup
 
@@ -414,7 +402,7 @@ docker compose down
 
 # Create timestamped backup
 tar -czf backup-$(date +%Y%m%d-%H%M%S).tar.gz \
-  notebook_data/ surreal_data/
+  notebook_data/ pg_data/
 
 # Restart services
 docker compose up -d
@@ -432,7 +420,7 @@ DATE=$(date +%Y%m%d-%H%M%S)
 # Create backup
 tar -czf "$BACKUP_DIR/sunrise-note-$DATE.tar.gz" \
   /path/to/notebook_data \
-  /path/to/surreal_data
+  /path/to/pg_data
 
 # Keep only last 7 days
 find "$BACKUP_DIR" -name "sunrise-note-*.tar.gz" -mtime +7 -delete
@@ -453,7 +441,7 @@ Add to cron:
 docker compose down
 
 # Remove old data (careful!)
-rm -rf notebook_data/ surreal_data/
+rm -rf notebook_data/ pg_data/
 
 # Extract backup
 tar -xzf backup-20240115-120000.tar.gz
@@ -467,7 +455,7 @@ docker compose up -d
 ```bash
 # On source server
 docker compose down
-tar -czf sunrise-note-migration.tar.gz notebook_data/ surreal_data/
+tar -czf sunrise-note-migration.tar.gz notebook_data/ pg_data/
 
 # Transfer to new server
 scp sunrise-note-migration.tar.gz user@newserver:/path/

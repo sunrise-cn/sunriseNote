@@ -8,8 +8,8 @@ Before you start, ensure you have the following installed:
 
 - **Python 3.11+** - Check with: `python --version`
 - **uv** (recommended) or **pip** - Install from: https://github.com/astral-sh/uv
-- **SurrealDB** - Via Docker or binary (see below)
-- **Docker** (optional) - For containerized database
+- **PostgreSQL** (+ pgvector extension) - Via Docker (see below)
+- **Docker** (recommended) - For containerized database
 - **Node.js 18+** (optional) - For frontend development
 - **Git** - For version control
 
@@ -47,11 +47,10 @@ Edit `.env` with your settings:
 
 ```bash
 # Database
-SURREAL_URL=ws://localhost:8000/rpc
-SURREAL_USER=root
-SURREAL_PASSWORD=password
-SURREAL_NAMESPACE=sunrise_note
-SURREAL_DATABASE=development
+POSTGRES_URL=postgresql+asyncpg://postgres:password@localhost:5432/sunrise_note
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=password
+POSTGRES_DB=sunrise_note
 
 # Credential encryption (required for storing API keys)
 SUNRISE_NOTE_ENCRYPTION_KEY=my-dev-secret-key
@@ -83,23 +82,18 @@ For local development, you can also use:
 
 > **Note:** API key environment variables (e.g., `OPENAI_API_KEY`) are deprecated. Use the Settings UI to manage credentials instead.
 
-## Step 4: Start SurrealDB
+## Step 4: Start PostgreSQL
 
 ### Option A: Using Docker (Recommended)
 
 ```bash
-# Start SurrealDB in memory
-docker run -d --name surrealdb -p 8000:8000 \
-  surrealdb/surrealdb:v2 start \
-  --user root --pass password \
-  --bind 0.0.0.0:8000 memory
-
-# Or with persistent storage
-docker run -d --name surrealdb -p 8000:8000 \
-  -v surrealdb_data:/data \
-  surrealdb/surrealdb:v2 start \
-  --user root --pass password \
-  --bind 0.0.0.0:8000 file:/data/surreal.db
+# Start PostgreSQL with pgvector
+docker run -d --name postgres -p 5432:5432 \
+  -e POSTGRES_USER=postgres \
+  -e POSTGRES_PASSWORD=password \
+  -e POSTGRES_DB=sunrise_note \
+  -v ./pg_data:/var/lib/postgresql/data \
+  pgvector/pgvector:pg17
 ```
 
 ### Option B: Using Make
@@ -111,14 +105,14 @@ make database
 ### Option C: Using Docker Compose
 
 ```bash
-docker compose up -d surrealdb
+docker compose up -d postgres
 ```
 
-### Verify SurrealDB is Running
+### Verify PostgreSQL is Running
 
 ```bash
-# Should show server information
-curl http://localhost:8000/
+# Should show PostgreSQL server information
+docker exec -it postgres pg_isready -U postgres
 ```
 
 ## Step 5: Run Database Migrations
@@ -139,6 +133,8 @@ Running migration 002_add_vectors
 ...
 Migrations completed successfully
 ```
+
+Migrations are managed with Alembic and located in `sunrise_note/database/migrations_pg/`.
 
 ## Step 6: Start the API Server
 
@@ -194,7 +190,7 @@ Open your browser to: http://localhost:3000
 
 After setup, verify everything is working:
 
-- [ ] **SurrealDB**: `curl http://localhost:8000/` returns content
+- [ ] **PostgreSQL**: `docker exec -it postgres pg_isready -U postgres` returns `accepting connections`
 - [ ] **API**: `curl http://localhost:5055/health` returns `{"status": "ok"}`
 - [ ] **API Docs**: `open http://localhost:5055/docs` works
 - [ ] **Database**: API logs show migrations completing
@@ -208,7 +204,7 @@ After setup, verify everything is working:
 make start-all
 ```
 
-This starts SurrealDB, API, and frontend in one command.
+This starts PostgreSQL, API, and frontend in one command.
 
 ### Individual Terminals (Recommended for Development)
 
@@ -301,15 +297,15 @@ git push origin feature/my-feature -f
 
 ## Troubleshooting
 
-### "Connection refused" on SurrealDB
+### "Connection refused" on PostgreSQL
 
-**Problem**: API can't connect to SurrealDB
+**Problem**: API can't connect to PostgreSQL
 
 **Solutions**:
-1. Check if SurrealDB is running: `docker ps | grep surrealdb`
-2. Verify URL in `.env`: Should be `ws://localhost:8000/rpc`
-3. Restart SurrealDB: `docker stop surrealdb && docker rm surrealdb`
-4. Then restart with: `docker run -d --name surrealdb -p 8000:8000 surrealdb/surrealdb:v2 start --user root --pass password --bind 0.0.0.0:8000 memory`
+1. Check if PostgreSQL is running: `docker ps | grep postgres`
+2. Verify URL in `.env`: Should be `postgresql+asyncpg://postgres:password@localhost:5432/sunrise_note`
+3. Restart PostgreSQL: `docker stop postgres && docker rm postgres`
+4. Then restart with: `docker run -d --name postgres -p 5432:5432 -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=password -e POSTGRES_DB=sunrise_note -v ./pg_data:/var/lib/postgresql/data pgvector/pgvector:pg17`
 
 ### "Address already in use"
 
@@ -345,10 +341,10 @@ pip install -e .
 **Problem**: API fails to start with migration errors
 
 **Solutions**:
-1. Check SurrealDB is running: `curl http://localhost:8000/`
-2. Check credentials in `.env` match your SurrealDB setup
+1. Check PostgreSQL is running: `docker exec -it postgres pg_isready -U postgres`
+2. Check credentials in `.env` match your PostgreSQL setup
 3. Check logs for specific migration error: `make api 2>&1 | grep -i migration`
-4. Verify database exists: Check SurrealDB console at http://localhost:8000/
+4. Verify database exists: `docker exec -it postgres psql -U postgres -l`
 
 ### Migrations not applying
 
@@ -357,8 +353,8 @@ pip install -e .
 **Solutions**:
 1. Restart API - migrations run on startup: `make api`
 2. Check logs show "Migrations completed successfully"
-3. Verify `/migrations/` folder exists and has files
-4. Check SurrealDB is writable and not in read-only mode
+3. Verify `sunrise_note/database/migrations_pg/` folder exists and has files
+4. Check PostgreSQL is writable and not in read-only mode
 
 ## Optional: Local Ollama Setup
 

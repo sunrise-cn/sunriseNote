@@ -1,10 +1,10 @@
 # Domain Module
 
-Core data models for notebooks, sources, notes, and settings with async SurrealDB persistence, auto-embedding, and relationship management.
+Core data models for notebooks, sources, notes, and settings with async PostgreSQL persistence, auto-embedding, and relationship management.
 
 ## Purpose
 
-Two base classes support different persistence patterns: **ObjectModel** (mutable records with auto-increment IDs) and **RecordModel** (singleton configuration with fixed IDs).
+Two base classes support different persistence patterns: **ObjectModel** (mutable records with UUID primary keys) and **RecordModel** (singleton configuration with fixed IDs).
 
 ## Key Components
 
@@ -18,7 +18,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
   - Integrates with ModelManager for automatic embedding
 
 - **RecordModel**: Singleton configuration (ContentSettings, DefaultPrompts)
-  - Fixed record_id per subclass
+  - Fixed primary key per subclass
   - `update()`: Upsert to database
   - Lazy DB loading via `_load_from_db()`
 
@@ -30,7 +30,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 
 - **Source**: Content item (file/URL)
   - `vectorize()`: Submit async embedding job (returns command_id, fire-and-forget)
-  - `get_status()`, `get_processing_progress()`: Track job via surreal_commands
+  - `get_status()`, `get_processing_progress()`: Track job via pg_commands
   - `get_context()`: Returns summary for LLM context
   - `add_insight()`: Submit async insight creation via `create_insight_command` (fire-and-forget, returns command_id)
 
@@ -43,7 +43,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 - **Asset**: File/URL reference helper
 
 - **Search functions**:
-  - `text_search()`: Full-text keyword search. On a SurrealDB `search::highlight` "position overflow" (large/multi-byte chunks) it falls back to `vector_search()`; if that also fails it raises `DatabaseOperationError` (never silently returns an empty list)
+  - `text_search()`: Full-text keyword search. On a PostgreSQL full-text search "position overflow" (large/multi-byte chunks) it falls back to `vector_search()`; if that also fails it raises `DatabaseOperationError` (never silently returns an empty list)
   - `vector_search()`: Semantic search via embeddings (default minimum_score=0.2)
 
 ### content_settings.py
@@ -55,7 +55,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 
 ### credential.py
 - **Credential**: Individual credential records for API keys and provider configuration
-  - **One record per credential**: Each credential (e.g., "My OpenAI Key", "Work Anthropic") is a separate `Credential` record in SurrealDB
+  - **One record per credential**: Each credential (e.g., "My OpenAI Key", "Work Anthropic") is a separate `Credential` record in PostgreSQL
   - **Fields**: name, provider, modalities (list), api_key (SecretStr), base_url, endpoint, api_version, endpoint_llm/embedding/stt/tts, project, location, credentials_path
   - **SecretStr protection**: API key field uses Pydantic's `SecretStr` (values masked in logs/repr)
   - **Encryption integration**: Uses `encrypt_value()`/`decrypt_value()` from `sunrise_note.utils.encryption`
@@ -73,7 +73,7 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 ## Important Patterns
 
 - **Async/await**: All DB operations async; always use await
-- **Polymorphic get()**: `ObjectModel.get(id)` determines subclass from ID prefix (table:id format)
+- **Polymorphic get()**: `ObjectModel.get(id)` determines subclass from ID prefix (table:UUID format)
 - **Fire-and-forget embedding**: Models submit embed_* commands after save via `submit_command()` (non-blocking)
 - **Nullable fields**: Declare via `nullable_fields` ClassVar to allow None in database
 - **Timestamps**: `created` and `updated` auto-managed as ISO strings
@@ -81,24 +81,24 @@ Two base classes support different persistence patterns: **ObjectModel** (mutabl
 
 ## Key Dependencies
 
-- `surrealdb`: RecordID type for relationships
+- `uuid`: UUID type for relationships
 - `pydantic`: Validation and field_validator decorators
 - `sunrise_note.database.repository`: CRUD and relationship functions
 - `sunrise_note.ai.models`: ModelManager for embeddings
-- `surreal_commands`: Async job submission (vectorization, insights)
+- `pg_commands`: Async job submission (vectorization, insights)
 - `loguru`: Logging
 
 ## Quirks & Gotchas
 
 - **Polymorphic resolution**: `ObjectModel.get()` fails if subclass not imported (search subclasses list)
 - **RecordModel singleton**: __new__ returns existing instance; call `clear_instance()` in tests
-- **Source.command field**: Stored as RecordID; auto-parsed from strings via field_validator
+- **Source.command field**: Stored as UUID; auto-parsed from strings via field_validator
 - **Text truncation**: `Note.get_context(short)` hardcodes 100-char limit
 - **Auto-embedding behavior**:
   - `Note.save()` → auto-submits `embed_note` command
   - `Source.save()` → does NOT auto-submit (must call `vectorize()` explicitly)
   - `Source.add_insight()` → submits `create_insight_command` which handles DB insert + `embed_insight` command (all fire-and-forget)
-- **Relationship strings**: Must match SurrealDB schema (reference, artifact, refers_to)
+- **Relationship strings**: Must match PostgreSQL schema (reference, artifact, refers_to)
 
 ## How to Add New Model
 

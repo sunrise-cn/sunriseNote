@@ -17,8 +17,17 @@ services:
     ports:
       - "8502:8502"
       - "5055:5055"
-    env_file:
-      - ./docker.env
+    environment:
+      # REQUIRED: Change this to your own secret string and keep it stable.
+      # Credentials are encrypted with this key in the database.
+      - SUNRISE_NOTE_ENCRYPTION_KEY=sunrise-note-local-dev-key
+      # Database connection (PostgreSQL + pgvector)
+      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
+      - POSTGRES_HOST=postgres
+      - POSTGRES_PORT=5432
+      - POSTGRES_USER=sunrise
+      - POSTGRES_PASSWORD=sunrise
+      - POSTGRES_DB=sunrise_note
     depends_on:
       - postgres
     volumes:

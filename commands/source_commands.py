@@ -50,7 +50,7 @@ class SourceProcessingOutput(CommandOutput):
     "process_source",
     app="sunrise_note",
     retry={
-        "max_attempts": 15,  # Handle deep queues (workaround for SurrealDB v2 transaction conflicts)
+        "max_attempts": 15,  # Handle deep queues (workaround for database transaction conflicts)
         "wait_strategy": "exponential_jitter",
         "wait_min": 1,
         "wait_max": 120,  # Allow queue to drain
@@ -139,7 +139,7 @@ async def process_source_command(
         )
 
     except ValueError as e:
-        # Validation errors are permanent failures. Re-raise so surreal-commands
+        # Validation errors are permanent failures. Re-raise so pg_commands
         # marks the job as `failed` (stop_on=[ValueError] already prevents
         # pointless retries). Returning a success=False result instead marks the
         # job `completed` (is_success() checks job status, not the payload),
@@ -148,7 +148,7 @@ async def process_source_command(
         logger.error(f"Source processing failed (permanent): {e}")
         raise
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         logger.debug(
             f"Transient error processing source {input_data.source_id}: {e}"
         )
@@ -261,7 +261,7 @@ async def run_transformation_command(
             error_message=str(e),
         )
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         logger.debug(
             f"Transient error running transformation {input_data.transformation_id} "
             f"on source {input_data.source_id}: {e}"

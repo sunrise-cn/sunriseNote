@@ -256,7 +256,7 @@ async def embed_note_command(input_data: EmbedNoteInput) -> EmbedNoteOutput:
             error_message=str(e),
         )
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         cmd_id = get_command_id(input_data)
         logger.debug(
             f"Transient error embedding note {input_data.note_id} "
@@ -353,7 +353,7 @@ async def embed_insight_command(input_data: EmbedInsightInput) -> EmbedInsightOu
             error_message=str(e),
         )
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         cmd_id = get_command_id(input_data)
         logger.debug(
             f"Transient error embedding insight {input_data.insight_id} "
@@ -492,7 +492,7 @@ async def embed_source_command(input_data: EmbedSourceInput) -> EmbedSourceOutpu
             error_message=str(e),
         )
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         cmd_id = get_command_id(input_data)
         logger.debug(
             f"Transient error embedding source {input_data.source_id} "
@@ -731,7 +731,7 @@ async def create_insight_command(
     Create a source insight with automatic retry on transaction conflicts.
 
     This command wraps the CREATE source_insight operation with retry logic
-    to handle SurrealDB transaction conflicts that occur during batch imports
+    to handle database transaction conflicts that occur during batch imports
     when multiple parallel transformations try to create insights concurrently.
 
     Flow:
@@ -807,7 +807,7 @@ async def create_insight_command(
             error_message=str(e),
         )
     except Exception as e:
-        # Transient failure - will be retried (surreal-commands logs final failure)
+        # Transient failure - will be retried (pg_commands logs final failure)
         cmd_id = get_command_id(input_data)
         logger.debug(
             f"Transient error creating insight for source {input_data.source_id} "

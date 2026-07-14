@@ -126,7 +126,7 @@ async def get_rebuild_status(command_id: str):
     - **timestamps**: started_at, completed_at
     """
     try:
-        # Get command status from surreal_commands
+        # Get command status from pg_commands
         status = await get_command_status(command_id)
 
         if not status:

@@ -9,7 +9,7 @@ class CommandService:
 
     @staticmethod
     async def submit_command_job(
-        module_name: str,  # Actually app_name for surreal-commands
+        module_name: str,  # Actually app_name for pg_commands
         command_name: str,
         command_args: Dict[str, Any],
         context: Optional[Dict[str, Any]] = None,
@@ -24,7 +24,7 @@ class CommandService:
                 logger.error(f"Failed to import command modules: {import_err}")
                 raise ValueError("Command modules not available")
 
-            # surreal-commands expects: submit_command(app_name, command_name, args)
+            # pg_commands expects: submit_command(app_name, command_name, args)
             cmd_id = submit_command(
                 module_name,  # This is actually the app name (e.g., "sunrise_note")
                 command_name,  # Command name (e.g., "process_text")
@@ -75,7 +75,7 @@ class CommandService:
         limit: int = 50,
     ) -> List[Dict[str, Any]]:
         """List command jobs with optional filtering"""
-        # This will be implemented with proper SurrealDB queries
+        # TODO: implement filtering via the PostgreSQL command table
         # For now, return empty list as this is foundation phase
         return []
 
@@ -83,7 +83,7 @@ class CommandService:
     async def cancel_command_job(job_id: str) -> bool:
         """Cancel a running command job"""
         try:
-            # Implementation depends on surreal-commands cancellation support
+            # TODO: implement cancellation via the PostgreSQL command table
             # For now, just log the attempt
             logger.info(f"Attempting to cancel job: {job_id}")
             return True

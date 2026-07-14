@@ -1,8 +1,8 @@
-"""PostgreSQL-backed replacement for the surreal_commands job queue.
+"""PostgreSQL-backed command queue for background jobs.
 
-This module provides a drop-in compatible API for surreal_commands so that
-commands (embedding rebuilds, source processing, podcasts) continue to work
-after switching the database from SurrealDB to PostgreSQL.
+This module replaces the legacy surreal_commands job queue with a PostgreSQL
+implementation so that commands (embedding rebuilds, source processing,
+podcasts) continue to work after switching the database to PostgreSQL.
 
 Supported APIs:
 - ``registry``: command registry with ``register``, ``list_commands``,
@@ -43,7 +43,7 @@ F = TypeVar("F", bound=Callable[..., Any])
 
 
 # ---------------------------------------------------------------------------
-# Status object compatible with surreal_commands.core.client.CommandResult
+# Status object compatible with the legacy surreal_commands CommandResult shape
 # ---------------------------------------------------------------------------
 
 
@@ -138,7 +138,7 @@ def command(
     """Decorator that registers a function as a queue command."""
 
     def decorator(fn: F) -> F:
-        # Determine app from module if not provided, matching surreal_commands convention.
+        # Determine app from module if not provided, matching the legacy convention.
         resolved_app = app or _default_app_for_module(fn.__module__)
         registry.register(resolved_app, name, fn, retry_config=retry)
 
@@ -156,7 +156,7 @@ def command(
 
 
 def _default_app_for_module(module_name: str) -> str:
-    """Map a Python module to the app namespace used by surreal_commands."""
+    """Map a Python module to the app namespace used by the command queue."""
     if module_name.startswith("commands."):
         return "sunrise_note"
     return "sunrise_note"

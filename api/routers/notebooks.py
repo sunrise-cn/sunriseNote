@@ -24,7 +24,7 @@ async def get_notebooks(
 ):
     """Get all notebooks with optional filtering and ordering."""
     try:
-        # Validate order_by against allowlist to prevent SurrealQL injection
+        # Validate order_by against allowlist to prevent SQL injection
         allowed_fields = {"name", "created", "updated"}
         allowed_directions = {"asc", "desc"}
 

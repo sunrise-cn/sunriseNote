@@ -1,11 +1,11 @@
 """SQLAlchemy 2.0 declarative models for the PostgreSQL + pgvector backend.
 
-This module mirrors the SurrealDB schema defined in
-``sunrise_note/database/migrations/*.surrealql`` and the domain models in
-``sunrise_note/domain`` and ``sunrise_note/ai``.
+This module defines the SQLAlchemy models that map to the PostgreSQL schema
+managed by Alembic in ``sunrise_note/database/migrations_pg`` and the domain
+models in ``sunrise_note/domain`` and ``sunrise_note/ai``.
 
 It is intentionally data-only: no business logic, repository behavior, or
-SurrealDB compatibility code lives here.
+database-engine compatibility code lives here.
 """
 
 import os
@@ -479,7 +479,7 @@ class Episode(Base):
 
 
 # ---------------------------------------------------------------------------
-# Junction tables (SurrealDB graph relations)
+# Junction tables (many-to-many relations)
 # ---------------------------------------------------------------------------
 
 
@@ -653,7 +653,7 @@ class ContentSettings(Base):
 
 
 class Command(Base):
-    """Lightweight job queue backed by PostgreSQL (replaces surreal_commands)."""
+    """Lightweight job queue backed by PostgreSQL (pg_commands)."""
 
     __tablename__ = "command"
 

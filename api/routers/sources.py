@@ -390,7 +390,7 @@ async def create_source(
             # ASYNC PATH: Create source record first, then queue command
             logger.info("Using async processing path")
 
-            # Create source record with asset - let SurrealDB generate the ID
+            # Create source record with asset - let PostgreSQL generate the ID
             # Persist asset before save so it's available for retry if processing fails
             if source_data.type == "link":
                 source_asset = Asset(url=source_data.url)
@@ -478,7 +478,7 @@ async def create_source(
                 # Import command modules to ensure they're registered
                 import commands.source_commands  # noqa: F401
 
-                # Create source record - let SurrealDB generate the ID
+                # Create source record - let PostgreSQL generate the ID
                 source = Source(
                     title=source_data.title or "Processing...",
                     topics=[],

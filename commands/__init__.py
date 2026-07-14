@@ -1,4 +1,4 @@
-"""Surreal-commands integration for Sunrise Note"""
+"""PostgreSQL-backed command queue integration for Sunrise Note."""
 
 from .embedding_commands import (
     embed_insight_command,

@@ -92,7 +92,7 @@ class PodcastService:
                 logger.error(f"Failed to import podcast commands: {import_err}")
                 raise ValueError("Podcast commands not available")
 
-            # Submit command to surreal-commands
+            # Submit command to pg_commands
             job_id = submit_command("sunrise_note", "generate_podcast", command_args)
 
             # Convert RecordID to string if needed

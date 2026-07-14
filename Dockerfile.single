@@ -22,8 +22,10 @@ COPY frontend/ ./
 # Build the frontend
 RUN npm run build
 
-# Stage 2: SurrealDB binary (pinned to v2 to match docker-compose.yml)
-FROM surrealdb/surrealdb:v2 AS surreal-binary
+# NOTE: Single-container embedded database is deprecated after the migration to
+# PostgreSQL + pgvector. This Dockerfile is retained for reference but the
+# resulting image requires an external PostgreSQL instance. Use the regular
+# Dockerfile or docker-compose.yml for supported deployments.
 
 # Stage 4: Backend Builder
 FROM python:3.12-slim-trixie AS backend-builder
@@ -62,9 +64,6 @@ RUN apt-get update && apt-get upgrade -y && apt-get install -y \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 
-# Install SurrealDB (copied from pinned v2 image to match docker-compose.yml)
-COPY --from=surreal-binary /surreal /usr/local/bin/surreal
-
 # Install uv (optional but helpful for some scripts)
 COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 
@@ -88,12 +87,12 @@ ENV HOSTNAME=0.0.0.0
 ENV TIKTOKEN_CACHE_DIR=/app/tiktoken-cache
 
 # Setup directories and permissions
-RUN mkdir -p /app/data /mydata
+RUN mkdir -p /app/data
 
 # Mark the directories that must survive container recreation as volumes.
-# Use bind mounts (e.g. -v ./notebook_data:/app/data -v ./surreal_data:/mydata)
+# Use bind mounts (e.g. -v ./notebook_data:/app/data)
 # for real persistence; anonymous volumes only last as long as the container.
-VOLUME ["/app/data", "/mydata"]
+VOLUME ["/app/data"]
 
 # Ensure wait-for-api script is executable
 RUN chmod +x /app/scripts/wait-for-api.sh

@@ -74,10 +74,10 @@ This folder contains different `docker-compose.yml` configurations for various u
 ### `docker-compose-single.yml` - Single Container (Deprecated)
 **Use this if:** You need all services in one container (not recommended)
 
-**⚠️ Deprecated:** We recommend using the standard multi-container setup (`docker-compose.yml` in root) for better reliability and easier troubleshooting.
+**⚠️ Deprecated:** We recommend using the standard multi-container setup (`docker-compose.yml` in root) for better reliability and easier troubleshooting. The single-container embedded database was removed during the migration from SurrealDB to PostgreSQL + pgvector.
 
 **Features:**
-- Single container includes SurrealDB, API, and Frontend
+- Single container includes API and Frontend only (external PostgreSQL required)
 - Simpler for very constrained environments
 - Less flexible for debugging and scaling
 

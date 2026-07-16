@@ -1,366 +1,239 @@
-<a id="readme-top"></a>
+# Sunrise Note
 
-<!-- [![Contributors][contributors-shield]][contributors-url] -->
-[![Forks][forks-shield]][forks-url]
-[![Stargazers][stars-shield]][stars-url]
-[![Issues][issues-shield]][issues-url]
-[![MIT License][license-shield]][license-url]
-<!-- [![LinkedIn][linkedin-shield]][linkedin-url] -->
+开源、隐私优先的 Google Notebook LM 替代品：上传 PDF / 音视频 / 网页等资料，做语义搜索、与 AI 对话、生成笔记和播客。数据全部自控，AI 提供商可自由选择（OpenAI、Anthropic、Ollama、硅基流动等 18+）。
 
+技术栈：FastAPI（Python）+ Next.js（React）+ PostgreSQL/pgvector。
 
-<!-- PROJECT LOGO -->
-<br />
-<div align="center">
-  <a href="https://github.com/sunrise-cn/sunriseNote">
-    <img src="docs/assets/hero.svg" alt="Logo">
-  </a>
-
-  <h3 align="center">Sunrise Note</h3>
-
-  <p align="center">
-    An open source, privacy-focused alternative to Google's Notebook LM!
-    <br /><strong>Join our <a href="https://discord.gg/37XJPXfz2w">Discord server</a> for help, to share workflow ideas, and suggest features!</strong>
-    <br />
-    <a href="https://www.sunrise-note.ai"><strong>Checkout our website »</strong></a>
-    <br />
-    <br />
-    <a href="docs/0-START-HERE/index.md">📚 Get Started</a>
-    ·
-    <a href="docs/3-USER-GUIDE/index.md">📖 User Guide</a>
-    ·
-    <a href="docs/2-CORE-CONCEPTS/index.md">✨ Features</a>
-    ·
-    <a href="docs/1-INSTALLATION/index.md">🚀 Deploy</a>
-  </p>
-</div>
-
-<p align="center">
-<a href="https://trendshift.io/repositories/14536" target="_blank"><img src="https://trendshift.io/api/badge/repositories/14536" alt="sunrise-cn%2Fsunrise-note | Trendshift" style="width: 250px; height: 55px;" width="250" height="55"/></a>
-</p>
-
-<div align="center">
-  <!-- Keep these links. Translations will automatically update with the README. -->
-  <a href="https://zdoc.app/de/sunrise-cn/sunriseNote">Deutsch</a> | 
-  <a href="https://zdoc.app/es/sunrise-cn/sunriseNote">Español</a> | 
-  <a href="https://zdoc.app/fr/sunrise-cn/sunriseNote">français</a> | 
-  <a href="https://zdoc.app/ja/sunrise-cn/sunriseNote">日本語</a> | 
-  <a href="https://zdoc.app/ko/sunrise-cn/sunriseNote">한국어</a> | 
-  <a href="https://zdoc.app/pt/sunrise-cn/sunriseNote">Português</a> | 
-  <a href="https://zdoc.app/ru/sunrise-cn/sunriseNote">Русский</a> | 
-  <a href="https://zdoc.app/zh/sunrise-cn/sunriseNote">中文</a>
-</div>
-
-## A private, multi-model, 100% local, full-featured alternative to Notebook LM
-
-![New Notebook](docs/assets/asset_list.png)
-
-In a world dominated by Artificial Intelligence, having the ability to think 🧠 and acquire new knowledge 💡, is a skill that should not be a privilege for a few, nor restricted to a single provider.
-
-**Sunrise Note empowers you to:**
-- 🔒 **Control your data** - Keep your research private and secure
-- 🤖 **Choose your AI models** - Support for 18+ providers including OpenAI, Anthropic, Ollama, LM Studio, and more
-- 📚 **Organize multi-modal content** - PDFs, videos, audio, web pages, and more
-- 🎙️ **Generate professional podcasts** - Advanced multi-speaker podcast generation
-- 🔍 **Search intelligently** - Full-text and vector search across all your content
-- 💬 **Chat with context** - AI conversations powered by your research
-- 🌐 **Multi-language UI** - English, Portuguese, Chinese (Simplified & Traditional), Japanese, Russian, and Bengali support
-
-Learn more about our project at [https://www.sunrise-note.ai](https://www.sunrise-note.ai)
+> 本文是面向本机使用者的中文 README（2026-07-16 重写）。英文原版README可在 git 历史中查看。
 
 ---
 
-## 🆚 Sunrise Note vs Google Notebook LM
+## 一、推荐启动方式（本地开发模式，已实机验证）
 
-| Feature | Sunrise Note | Google Notebook LM | Advantage |
-|---------|---------------|--------------------|-----------|
-| **Privacy & Control** | Self-hosted, your data | Google cloud only | Complete data sovereignty |
-| **AI Provider Choice** | 18+ providers (OpenAI, Anthropic, Ollama, LM Studio, etc.) | Google models only | Flexibility and cost optimization |
-| **Podcast Speakers** | 1-4 speakers with custom profiles | 2 speakers only | Extreme flexibility |
-| **Content Transformations** | Custom and built-in | Limited options | Unlimited processing power |
-| **API Access** | Full REST API | No API | Complete automation |
-| **Deployment** | Docker, cloud, or local | Google hosted only | Deploy anywhere |
-| **Citations** | Basic references (will improve) | Comprehensive with sources | Research integrity |
-| **Customization** | Open source, fully customizable | Closed system | Unlimited extensibility |
-| **Cost** | Pay only for AI usage | Free tier + Monthly subscription | Transparent and controllable |
+**下面的启动与关闭命令已于 2026-07-16 在本机（macOS）实测通过**：启动后 API、前端、数据库均正常响应；关闭后端口全部释放、容器全部移除、无残留进程。
 
-**Why Choose Sunrise Note?**
-- 🔒 **Privacy First**: Your sensitive research stays completely private
-- 💰 **Cost Control**: Choose cheaper AI providers or run locally with Ollama
-- 🎙️ **Better Podcasts**: Full script control and multi-speaker flexibility vs limited 2-speaker deep-dive format
-- 🔧 **Unlimited Customization**: Modify, extend, and integrate as needed
-- 🌐 **No Vendor Lock-in**: Switch providers, deploy anywhere, own your data
+### 前置条件（只需安装一次）
 
-### Built With
+| 依赖 | 检查命令 | 说明 |
+|---|---|---|
+| Docker Desktop | `docker info` | 只用来跑 PostgreSQL 数据库 |
+| uv（Python 包管理） | `uv --version` | <https://docs.astral.sh/uv/> |
+| Node.js + npm | `node --version` | 建议 20+ |
+| make | `make --version` | macOS 自带 |
 
-[![Python][Python]][Python-url] [![Next.js][Next.js]][Next-url] [![React][React]][React-url] [![PostgreSQL][PostgreSQL]][PostgreSQL-url] [![LangChain][LangChain]][LangChain-url]
+### 首次准备（只需执行一次）
 
-## 🚀 Quick Start (2 Minutes)
-
-### Prerequisites
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) installed
-- That's it! (API keys configured later in the UI)
-
-### Step 1: Get docker-compose.yml
-
-**Option A:** Download directly
 ```bash
-curl -o docker-compose.yml https://raw.githubusercontent.com/sunrise-cn/sunriseNote/main/docker-compose.yml
+# 1. 配置环境变量
+cp .env.example .env
+# 然后编辑 .env：
+#   - SUNRISE_NOTE_ENCRYPTION_KEY 改成任意一串保密字符串（用于加密存储 API Key，改后旧 Key 无法解密）
+#   - POSTGRES_URL 本地开发必须是 localhost：
+#     POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@localhost:5432/sunrise_note
+
+# 2. 安装依赖
+uv sync                          # Python 依赖
+cd frontend && npm install && cd ..   # 前端依赖
 ```
 
-**Option B:** Create the file manually
-Copy this into a new file called `docker-compose.yml`:
+> AI 模型的 API Key 不用写进 .env，启动后在网页 UI 的 **Models / Settings** 里配置即可（界面配置更安全）。本机使用硅基流动的配置方法见 `my_doc/硅基流动SiliconFlow配置.md`。
 
-```yaml
-services:
-  postgres:
-    image: pgvector/pgvector:pg17
-    environment:
-      - POSTGRES_USER=sunrise
-      - POSTGRES_PASSWORD=sunrise
-      - POSTGRES_DB=sunrise_note
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./pg_data:/var/lib/postgresql/data
-    restart: always
+### 启动
 
-  sunrise_note:
-    image: sunrise-cn/sunrise-note:v1-latest
-    ports:
-      - "8502:8502"
-      - "5055:5055"
-    environment:
-      - SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
-      - POSTGRES_URL=postgresql+asyncpg://sunrise:sunrise@postgres:5432/sunrise_note
-      - POSTGRES_HOST=postgres
-      - POSTGRES_PORT=5432
-      - POSTGRES_USER=sunrise
-      - POSTGRES_PASSWORD=sunrise
-      - POSTGRES_DB=sunrise_note
-    volumes:
-      - ./notebook_data:/app/data
-    depends_on:
-      - postgres
-    restart: always
-```
-
-### Step 2: Set Your Encryption Key
-Edit `docker-compose.yml` and change this line:
-```yaml
-- SUNRISE_NOTE_ENCRYPTION_KEY=change-me-to-a-secret-string
-```
-to any secret value (e.g., `my-super-secret-key-123`)
-
-### Step 3: Start Services
 ```bash
-docker compose up -d
+make start-all
 ```
 
-Wait 15-20 seconds, then open: **http://localhost:8502**
+这一条命令会依次启动三件事：
 
-### Step 4: Configure AI Provider
-1. Go to **Models** and choose your provider (OpenAI, Anthropic, Google, etc.)
-2. Click **+ Add Configuration**
-3. Paste your API key and other info as needed and click **Add Configuration**
-4. Click **Test** to test connection
-5. Click **Sync Models** and check models to include
-6. Under **Default Model Assignments**, click **Auto-Assign Defaults** or manually specify which models to use for what 
+1. Docker 中的 PostgreSQL + pgvector（端口 **5432**，数据保存在 `./pg_data/`）
+2. FastAPI 后端（端口 **5055**，启动时自动执行数据库迁移；后台任务队列已集成在该进程内）
+3. Next.js 前端（端口 **3000**，该进程占用当前终端，按 `Ctrl+C` 只会停掉前端）
 
-Done! You're ready to create your first notebook.
+### 访问
 
-> **Need an API key?** Get one from:
-> [OpenAI](https://platform.openai.com/api-keys) · [Anthropic](https://console.anthropic.com/) · [Google](https://aistudio.google.com/) · [Groq](https://console.groq.com/) (free tier)
+- **网页 UI（日常使用入口）：<http://localhost:3000>**
+- API：<http://localhost:5055>
+- API 交互文档（Swagger）：<http://localhost:5055/docs>
 
-> **Want free local AI?** See [examples/docker-compose-ollama.yml](examples/) for Ollama setup
+首次使用：打开网页 → **Models** → 添加 AI 提供商配置（填 API Key）→ Test → Sync Models → 勾选模型 → Auto-Assign Defaults，然后即可创建第一个笔记本。
+
+### 关闭
+
+新开一个终端执行：
+
+```bash
+make stop-all
+```
+
+会停掉前端、API，并关闭 PostgreSQL 容器。**数据不会丢**：数据库文件在 `./pg_data/`，上传的文件在 `./notebook_data/`。
+
+### 常用辅助命令
+
+```bash
+make status      # 查看三个服务的运行状态
+make database    # 只启动数据库（写后端脚本时有用）
+make api         # 只启动 API
+make frontend    # 只启动前端
+```
 
 ---
 
-### 📚 More Installation Options
+## 二、其他启动方式（按需选用）
 
-- **[With Ollama (Free Local AI)](examples/docker-compose-ollama.yml)** - Run models locally without API costs
-- **[From Source (Developers)](docs/1-INSTALLATION/from-source.md)** - For development and contributions
-- **[Complete Installation Guide](docs/1-INSTALLATION/index.md)** - All deployment scenarios
+项目里还有几种启动方式，各有适用场景。**日常使用和开发请认准上面的 `make start-all`**，下面仅作索引：
 
----
+| 方式 | 命令 | 适用场景 | 参考文档 |
+|---|---|---|---|
+| Docker Compose 全容器 | `docker compose up -d`（UI 在 **8502** 端口） | 不想装 Python/Node，或部署到服务器 | `docs/1-INSTALLATION/docker-compose.md` |
+| 配套 Ollama 本地模型 | `docker compose -f examples/docker-compose-ollama.yml up -d` | 完全离线、零 API 费用 | `docs/0-START-HERE/quick-start-local.md`（有中文版） |
+| dev-init.sh | `./dev-init.sh` | 与 `make start-all` 等效的手动脚本版（要求 PostgreSQL 已在运行） | `my_doc/dev-init.sh文件详解.md` |
+| 单容器一体化 | `Dockerfile.single` | **已废弃**，v2 将移除，勿用 | `docs/1-INSTALLATION/single-container.md` |
 
-### 📖 Need Help?
-
-- **🤖 AI Installation Assistant**: [CustomGPT to help you install](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-sunrise-note-installation-assistant)
-- **🆘 Troubleshooting**: [5-minute troubleshooting guide](docs/6-TROUBLESHOOTING/quick-fixes.md)
-- **💬 Community Support**: [Discord Server](https://discord.gg/37XJPXfz2w)
-- **🐛 Report Issues**: [GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues)
+> 注意端口区别：本地开发模式 UI 是 **3000**，Docker 部署模式 UI 是 **8502**。
 
 ---
 
-## Star History
+## 三、docs/ 文档索引（怎么读）
 
-[![Star History Chart](https://api.star-history.com/svg?repos=sunrise-cn/sunriseNote&type=date&legend=top-left)](https://www.star-history.com/#sunrise-cn/sunriseNote&type=date&legend=top-left)
+`docs/` 是完整的用户与开发文档，按数字前缀分 8 个目录。**带 `.zh.md` 后缀的文件是对应英文版的中文翻译**（如 `index.md` ↔ `index.zh.md`），下表不再重复列出。
 
+推荐阅读路径：
 
-## Provider Support Matrix
+1. 刚装好想上手 → `docs/0-START-HERE/`（任选一个 quick-start 跟着做）
+2. 想知道某功能怎么用 → `docs/3-USER-GUIDE/`
+3. 想配模型 / 改配置 → `docs/4-AI-PROVIDERS/` + `docs/5-CONFIGURATION/`
+4. 出问题了 → `docs/6-TROUBLESHOOTING/`
+5. 想改代码 → `docs/7-DEVELOPMENT/`
 
-Thanks to the [Esperanto](https://github.com/lfnovo/esperanto) library, we support this providers out of the box!
+### docs/0-START-HERE —— 新手入门（按 AI 提供商分流的快速上手）
 
-| Provider     | LLM Support | Embedding Support | Speech-to-Text | Text-to-Speech |
-|--------------|-------------|------------------|----------------|----------------|
-| OpenAI       | ✅          | ✅               | ✅             | ✅             |
-| Anthropic    | ✅          | ❌               | ❌             | ❌             |
-| Groq         | ✅          | ❌               | ✅             | ❌             |
-| Google (GenAI) | ✅          | ✅               | ✅             | ✅             |
-| Vertex AI    | ✅          | ✅               | ❌             | ✅             |
-| Ollama       | ✅          | ✅               | ❌             | ❌             |
-| Perplexity   | ✅          | ❌               | ❌             | ❌             |
-| ElevenLabs   | ❌          | ❌               | ✅             | ✅             |
-| Deepgram     | ❌          | ❌               | ❌             | ✅             |
-| Azure OpenAI | ✅          | ✅               | ✅             | ✅             |
-| Mistral      | ✅          | ✅               | ✅             | ✅             |
-| DeepSeek     | ✅          | ❌               | ❌             | ❌             |
-| Voyage       | ❌          | ✅               | ❌             | ❌             |
-| xAI          | ✅          | ❌               | ❌             | ✅             |
-| OpenRouter   | ✅          | ✅               | ❌             | ❌             |
-| DashScope (Qwen) | ✅          | ❌               | ❌             | ❌             |
-| MiniMax      | ✅          | ❌               | ❌             | ❌             |
-| OpenAI Compatible* | ✅          | ✅               | ✅             | ✅             |
+- `docs/0-START-HERE/index.md` — 入门总入口，按「用 OpenAI / 其他云厂商 / 本地运行」三条路线引导
+- `docs/0-START-HERE/quick-start-openai.md` — 有 OpenAI API Key 的最快路径
+- `docs/0-START-HERE/quick-start-cloud.md` — Anthropic / Google / Groq / OpenRouter 等 17+ 云厂商
+- `docs/0-START-HERE/quick-start-local.md` — Docker Compose + Ollama/LM Studio 完全本地运行
+- `docs/0-START-HERE/quick-start-external-ollama.md` — 已自装 Ollama 的接入方式
 
-*Supports LM Studio and any OpenAI-compatible endpoint
+### docs/1-INSTALLATION —— 各种部署方式的安装指南
 
-## ✨ Key Features
+- `docs/1-INSTALLATION/index.md` — 安装方式导航（按场景推荐路线）
+- `docs/1-INSTALLATION/docker-compose.md` — 官方推荐的多容器部署完整步骤
+- `docs/1-INSTALLATION/from-source.md` — 源码安装（开发者/贡献者）
+- `docs/1-INSTALLATION/windows-native.md` — Windows 原生安装（不用 Docker/WSL）
+- `docs/1-INSTALLATION/single-container.md` — 单容器安装（已废弃，仅供托管平台场景参考）
 
-### Core Capabilities
-- **🔒 Privacy-First**: Your data stays under your control - no cloud dependencies
-- **🎯 Multi-Notebook Organization**: Manage multiple research projects seamlessly
-- **📚 Universal Content Support**: PDFs, videos, audio, web pages, Office docs, and more
-- **🤖 Multi-Model AI Support**: 18+ providers including OpenAI, Anthropic, Ollama, Google, LM Studio, and more
-- **🎙️ Professional Podcast Generation**: Advanced multi-speaker podcasts with Episode Profiles
-- **🔍 Intelligent Search**: Full-text and vector search across all your content
-- **💬 Context-Aware Chat**: AI conversations powered by your research materials
-- **📝 AI-Assisted Notes**: Generate insights or write notes manually
+### docs/2-CORE-CONCEPTS —— 核心概念（理解设计思路）
 
-### Advanced Features
-- **⚡ Reasoning Model Support**: Full support for thinking models like DeepSeek-R1 and Qwen3
-- **🔧 Content Transformations**: Powerful customizable actions to summarize and extract insights
-- **🌐 Comprehensive REST API**: Full programmatic access for custom integrations [![API Docs](https://img.shields.io/badge/API-Documentation-blue?style=flat-square)](http://localhost:5055/docs)
-- **🔐 Optional Password Protection**: Secure public deployments with authentication
-- **📊 Fine-Grained Context Control**: Choose exactly what to share with AI models
-- **📎 Citations**: Get answers with proper source citations
+- `docs/2-CORE-CONCEPTS/index.md` — 概念导航页
+- `docs/2-CORE-CONCEPTS/notebooks-sources-notes.md` — 「笔记本—来源—笔记」三层数据模型
+- `docs/2-CORE-CONCEPTS/ai-context-rag.md` — AI 如何感知资料：Chat 全文上下文 vs Ask 的 RAG 检索
+- `docs/2-CORE-CONCEPTS/chat-vs-transformations.md` — Chat / Ask / Transformations 三种交互模式的取舍
+- `docs/2-CORE-CONCEPTS/podcasts-explained.md` — 播客功能的设计理念
 
+### docs/3-USER-GUIDE —— 用户操作手册（分功能）
 
-## Podcast Feature
+- `docs/3-USER-GUIDE/index.md` — 用户指南导航页
+- `docs/3-USER-GUIDE/interface-overview.md` — 三栏式界面导览（先认路）
+- `docs/3-USER-GUIDE/creating-notebooks.zh.md` — 创建和设置笔记本（目前仅有中文版）
+- `docs/3-USER-GUIDE/adding-sources.md` — 添加来源：上传文件、网页链接、音视频转写、粘贴文本
+- `docs/3-USER-GUIDE/working-with-notes.md` — 笔记的创建、保存与整理
+- `docs/3-USER-GUIDE/chat-effectively.md` — 高效聊天：上下文三级管理（全文/摘要/排除）
+- `docs/3-USER-GUIDE/search.md` — 关键词搜索 vs 向量语义搜索
+- `docs/3-USER-GUIDE/transformations.md` — Transformations：对多个来源批量执行同一分析
+- `docs/3-USER-GUIDE/citations.md` — 引用功能：核实 AI 回答的来源
+- `docs/3-USER-GUIDE/creating-podcasts.md` — 播客生成完整流程
+- `docs/3-USER-GUIDE/api-configuration.md` — 在 Settings 界面管理加密的 AI 凭据与模型
 
-[![Check out our podcast sample](https://img.youtube.com/vi/D-760MlGwaI/0.jpg)](https://www.youtube.com/watch?v=D-760MlGwaI)
+### docs/4-AI-PROVIDERS —— AI 提供商选型
 
-## 📚 Documentation
+- `docs/4-AI-PROVIDERS/index.md` — 17+ 提供商对比：成本、速度、质量、适用场景
 
-### Getting Started
-- **[📖 Introduction](docs/0-START-HERE/index.md)** - Learn what Sunrise Note offers
-- **[⚡ Quick Start](docs/0-START-HERE/quick-start.md)** - Get up and running in 5 minutes
-- **[🔧 Installation](docs/1-INSTALLATION/index.md)** - Comprehensive setup guide
-- **[🎯 Your First Notebook](docs/0-START-HERE/first-notebook.md)** - Step-by-step tutorial
+### docs/5-CONFIGURATION —— 配置参考（怎么配）
 
-### User Guide
-- **[📱 Interface Overview](docs/3-USER-GUIDE/interface-overview.md)** - Understanding the layout
-- **[📚 Notebooks](docs/3-USER-GUIDE/notebooks.md)** - Organizing your research
-- **[📄 Sources](docs/3-USER-GUIDE/sources.md)** - Managing content types
-- **[📝 Notes](docs/3-USER-GUIDE/notes.md)** - Creating and managing notes
-- **[💬 Chat](docs/3-USER-GUIDE/chat.md)** - AI conversations
-- **[🔍 Search](docs/3-USER-GUIDE/search.md)** - Finding information
+- `docs/5-CONFIGURATION/index.md` — 配置章节入口
+- `docs/5-CONFIGURATION/ai-providers.md` — 各提供商添加凭据、测试、注册模型的步骤
+- `docs/5-CONFIGURATION/environment-reference.md` — 全部环境变量参考表
+- `docs/5-CONFIGURATION/database.md` — 各种部署形态下的 PostgreSQL 连接配置
+- `docs/5-CONFIGURATION/security.md` — 密码认证、加密密钥、生产加固
+- `docs/5-CONFIGURATION/ollama.md` — Ollama 本地模型的安装与接入
+- `docs/5-CONFIGURATION/openai-compatible.md` — 接入任意 OpenAI 兼容服务（LM Studio、vLLM 等；硅基流动也属此类）
+- `docs/5-CONFIGURATION/local-tts.md` / `local-stt.md` — 免费本地的语音合成 / 转写
+- `docs/5-CONFIGURATION/mcp-integration.md` — 通过 MCP 接入 Claude Desktop、VS Code
+- `docs/5-CONFIGURATION/reverse-proxy.md` — nginx/Caddy/Traefik 反向代理与 HTTPS
+- `docs/5-CONFIGURATION/advanced.md` — 性能调优、超时与并发、调试技巧
 
-### Advanced Topics
-- **[🎙️ Podcast Generation](docs/2-CORE-CONCEPTS/podcasts.md)** - Create professional podcasts
-- **[🔧 Content Transformations](docs/2-CORE-CONCEPTS/transformations.md)** - Customize content processing
-- **[🤖 AI Models](docs/4-AI-PROVIDERS/index.md)** - AI model configuration
-- **[🔌 MCP Integration](docs/5-CONFIGURATION/mcp-integration.md)** - Connect with Claude Desktop, VS Code and other MCP clients
-- **[🔧 REST API Reference](docs/7-DEVELOPMENT/api-reference.md)** - Complete API documentation
-- **[🔐 Security](docs/5-CONFIGURATION/security.md)** - Password protection and privacy
-- **[🚀 Deployment](docs/1-INSTALLATION/index.md)** - Complete deployment guides for all scenarios
+### docs/6-TROUBLESHOOTING —— 排错（坏了怎么办）
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+- `docs/6-TROUBLESHOOTING/index.md` — 按症状导航
+- `docs/6-TROUBLESHOOTING/quick-fixes.md` — 11 个最常见问题的一分钟修复
+- `docs/6-TROUBLESHOOTING/connection-issues.md` — 前端连不上 API 等连接问题
+- `docs/6-TROUBLESHOOTING/ai-chat-issues.md` — 模型配置错误、聊天报错
+- `docs/6-TROUBLESHOOTING/faq.md` — 常见问题解答
 
-## 🗺️ Roadmap
+### docs/7-DEVELOPMENT —— 开发文档（怎么参与开发）
 
-### Upcoming Features
-- **Live Front-End Updates**: Real-time UI updates for smoother experience
-- **Async Processing**: Faster UI through asynchronous content processing
-- **Cross-Notebook Sources**: Reuse research materials across projects
-- **Bookmark Integration**: Connect with your favorite bookmarking apps
+- `docs/7-DEVELOPMENT/index.md` — 开发者文档入口
+- `docs/7-DEVELOPMENT/quick-start.md` — 5 分钟跑起开发环境
+- `docs/7-DEVELOPMENT/development-setup.md` — 完整开发环境搭建
+- `docs/7-DEVELOPMENT/architecture.md` — 三层架构详解
+- `docs/7-DEVELOPMENT/design-principles.md` — 设计原则（提变更前必读）
+- `docs/7-DEVELOPMENT/change-playbooks.md` — 常见变更（加字段、加端点）的分步手册
+- `docs/7-DEVELOPMENT/code-standards.md` / `testing.md` — 编码规范 / 测试指南
+- `docs/7-DEVELOPMENT/api-reference.md` — REST API 参考
+- `docs/7-DEVELOPMENT/contributing.md` / `maintainer-guide.md` — 贡献流程 / 维护者手册
+- `docs/7-DEVELOPMENT/security.md` — 开发安全规范
 
-### Recently Completed ✅
-- **Next.js Frontend**: Modern React-based frontend with improved performance
-- **Comprehensive REST API**: Full programmatic access to all functionality
-- **Multi-Model Support**: 18+ AI providers including OpenAI, Anthropic, Ollama, LM Studio
-- **Advanced Podcast Generator**: Professional multi-speaker podcasts with Episode Profiles
-- **Content Transformations**: Powerful customizable actions for content processing
-- **Enhanced Citations**: Improved layout and finer control for source citations
-- **Multiple Chat Sessions**: Manage different conversations within notebooks
+### docs/ 其他
 
-See the [open issues](https://github.com/sunrise-cn/sunriseNote/issues) for a full list of proposed features and known issues.
+- `docs/index.md` — 文档总入口（按读者身份导航）
+- `docs/SECURITY_REVIEW.md` — 2026-01 的 API 密钥管理安全审查报告
+- `docs/superpowers/` — 内部工作流产物存档，非用户向文档，可忽略
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+---
 
+## 四、本仓库特有的其他资料
 
-## 📖 Need Help?
-- **🤖 AI Installation Assistant**: We have a [CustomGPT built to help you install Sunrise Note](https://chatgpt.com/g/g-68776e2765b48191bd1bae3f30212631-sunrise-note-installation-assistant) - it will guide you through each step!
-- **New to Sunrise Note?** Start with our [Getting Started Guide](docs/0-START-HERE/index.md)
-- **Need installation help?** Check our [Installation Guide](docs/1-INSTALLATION/index.md)
-- **Want to see it in action?** Try our [Quick Start Tutorial](docs/0-START-HERE/quick-start.md)
+- `my_doc/` — 个人学习笔记（中文）：`Docker启动步骤.md`、`Makefile详解.md`、`dev-init.sh文件详解.md`、`docs目录文件说明.md`、`项目根目录文件说明.md`、`硅基流动SiliconFlow配置.md`、`数据库替换计划_SurrealDB_to_Postgres_pgvector.md`、`UI端到端验证.md` 等
+- `README.dev.zh.md` — 开发者指南中文版（四种开发工作流对比、发布流程、i18n 指南）
+- `AGENTS.md` / 各目录下的 `CLAUDE.md` — 架构说明（前端、API、数据库、LangGraph 工作流各有一份）
+- `examples/` — 各种 Docker Compose 变体（dev、ollama、speaches 语音、单容器等），见 `examples/README.md`
 
-## 🤝 Community & Contributing
+---
 
-### Join the Community
-- 💬 **[Discord Server](https://discord.gg/37XJPXfz2w)** - Get help, share ideas, and connect with other users
-- 🐛 **[GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues)** - Report bugs and request features
-- ⭐ **Star this repo** - Show your support and help others discover Sunrise Note
+## 五、常见问题
 
-### Contributing
-We welcome contributions! We're especially looking for help with:
-- **Frontend Development**: Help improve our modern Next.js/React UI
-- **Testing & Bug Fixes**: Make Sunrise Note more robust
-- **Feature Development**: Build the coolest research tool together
-- **Documentation**: Improve guides and tutorials
+**端口被占用**
 
-**Current Tech Stack**: Python, FastAPI, Next.js, React, PostgreSQL + pgvector
-**Future Roadmap**: Real-time updates, enhanced async processing
+```bash
+lsof -i :3000   # 或 :5055 / :5432
+make stop-all   # 先停干净再重启
+```
 
-See our [Contributing Guide](CONTRIBUTING.md) for detailed information on how to get started.
+**API 起不来、报 `column cannot have more than 2000 dimensions for hnsw index`**
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+已在 2026-07-16 修复：pgvector 的 HNSW 索引最多支持 2000 维，当 `.env` 中 `EMBEDDING_DIMENSION` 大于 2000（本机为 4096，对应 Qwen3-Embedding）时，迁移会自动跳过 HNSW 索引的创建（向量搜索仍可用，只是大数据量时略慢；FTS 全文索引不受影响）。涉及 `sunrise_note/database/models.py` 和 `sunrise_note/database/migrations_pg/versions/001_baseline_schema.py`。
 
+**数据库连不上**
 
-## 📄 License
+```bash
+docker ps                          # 确认 postgres 容器在运行
+make database                      # 没在运行就启动它
+```
 
-Sunrise Note is MIT licensed. See the [LICENSE](LICENSE) file for details.
+**改代码后不生效**：API 默认带热重载（`API_RELOAD=true`）；前端 Next.js 也是热重载。若行为异常，`make stop-all && make start-all` 重启即可。
 
+更多问题见 `docs/6-TROUBLESHOOTING/`。
 
-**Community Support**:
-- 💬 [Discord Server](https://discord.gg/37XJPXfz2w) - Get help, share ideas, and connect with users
-- 🐛 [GitHub Issues](https://github.com/sunrise-cn/sunriseNote/issues) - Report bugs and request features
-- 🌐 [Website](https://www.sunrise-note.ai) - Learn more about the project
+---
 
-<p align="right">(<a href="#readme-top">back to top</a>)</p>
+## 六、验证记录（2026-07-16，本机 macOS）
 
+- `make database` → PostgreSQL 17 + pgvector 容器启动成功（首次会自动拉取 `pgvector/pgvector:pg17` 镜像）
+- `make start-all` → 数据库迁移执行到最新版本（`e6609e4485ac`）；`curl http://localhost:5055/docs` 返回 200；`curl http://localhost:5055/api/notebooks` 返回 200；`curl http://localhost:3000` 正常返回页面
+- `make stop-all` → 3000/5055/5432 端口全部释放，容器全部移除，无残留进程
 
-<!-- MARKDOWN LINKS & IMAGES -->
-<!-- https://www.markdownguide.org/basic-syntax/#reference-style-links -->
-[contributors-shield]: https://img.shields.io/github/contributors/sunrise-cn/sunriseNote.svg?style=for-the-badge
-[contributors-url]: https://github.com/sunrise-cn/sunriseNote/graphs/contributors
-[forks-shield]: https://img.shields.io/github/forks/sunrise-cn/sunriseNote.svg?style=for-the-badge
-[forks-url]: https://github.com/sunrise-cn/sunriseNote/network/members
-[stars-shield]: https://img.shields.io/github/stars/sunrise-cn/sunriseNote.svg?style=for-the-badge
-[stars-url]: https://github.com/sunrise-cn/sunriseNote/stargazers
-[issues-shield]: https://img.shields.io/github/issues/sunrise-cn/sunriseNote.svg?style=for-the-badge
-[issues-url]: https://github.com/sunrise-cn/sunriseNote/issues
-[license-shield]: https://img.shields.io/github/license/sunrise-cn/sunriseNote.svg?style=for-the-badge
-[license-url]: https://github.com/sunrise-cn/sunriseNote/blob/master/LICENSE.txt
-[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
-[linkedin-url]: https://linkedin.com/in/lfnovo
-[product-screenshot]: images/screenshot.png
-[Next.js]: https://img.shields.io/badge/Next.js-000000?style=for-the-badge&logo=next.js&logoColor=white
-[Next-url]: https://nextjs.org/
-[React]: https://img.shields.io/badge/React-61DAFB?style=for-the-badge&logo=react&logoColor=black
-[React-url]: https://reactjs.org/
-[Python]: https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white
-[Python-url]: https://www.python.org/
-[LangChain]: https://img.shields.io/badge/LangChain-3A3A3A?style=for-the-badge&logo=chainlink&logoColor=white
-[LangChain-url]: https://www.langchain.com/
-[PostgreSQL]: https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white
-[PostgreSQL-url]: https://postgresql.org/
+---
+
+## 许可证
+
+MIT，见 `LICENSE`。

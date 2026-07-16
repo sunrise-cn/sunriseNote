@@ -27,6 +27,25 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "1536"))
 
+# pgvector HNSW indexes support at most 2000 dimensions; larger embedding
+# columns are left unindexed (vector search still works, just slower).
+HNSW_MAX_DIMENSIONS = 2000
+
+
+def _hnsw_embedding_index(name: str) -> tuple:
+    """Return an HNSW index on the embedding column, or nothing if the
+    configured EMBEDDING_DIMENSION exceeds pgvector's HNSW limit."""
+    if EMBEDDING_DIMENSION > HNSW_MAX_DIMENSIONS:
+        return ()
+    return (
+        Index(
+            name,
+            "embedding",
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+        ),
+    )
+
 
 def _generate_uuid() -> uuid.UUID:
     """Return a UUIDv7 when possible, falling back to stdlib UUIDv4."""
@@ -182,12 +201,7 @@ class SourceEmbedding(Base):
             sa.text("to_tsvector('english', content)"),
             postgresql_using="gin",
         ),
-        Index(
-            "idx_source_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
+        *_hnsw_embedding_index("idx_source_embedding_hnsw"),
     )
 
 
@@ -225,12 +239,7 @@ class SourceInsight(Base):
             sa.text("to_tsvector('english', content)"),
             postgresql_using="gin",
         ),
-        Index(
-            "idx_source_insight_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
+        *_hnsw_embedding_index("idx_source_insight_hnsw"),
     )
 
 
@@ -266,12 +275,7 @@ class Note(Base):
     __table_args__ = (
         Index("idx_note_title_fts", sa.text("to_tsvector('english', title)"), postgresql_using="gin"),
         Index("idx_note_content_fts", sa.text("to_tsvector('english', content)"), postgresql_using="gin"),
-        Index(
-            "idx_note_embedding_hnsw",
-            "embedding",
-            postgresql_using="hnsw",
-            postgresql_ops={"embedding": "vector_cosine_ops"},
-        ),
+        *_hnsw_embedding_index("idx_note_embedding_hnsw"),
     )
 
 

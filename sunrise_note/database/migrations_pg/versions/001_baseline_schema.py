@@ -16,6 +16,10 @@ from sqlalchemy.dialects import postgresql
 
 EMBEDDING_DIMENSION = int(os.getenv("EMBEDDING_DIMENSION", "1536"))
 
+# pgvector HNSW indexes support at most 2000 dimensions; larger embedding
+# columns are left unindexed (vector search still works, just slower).
+HNSW_MAX_DIMENSIONS = 2000
+
 # revision identifiers, used by Alembic.
 revision: str = "5c940cfd1e33"
 down_revision: Union[str, None] = None
@@ -233,15 +237,16 @@ def upgrade() -> None:
         postgresql_using="gin",
         if_not_exists=True,
     )
-    op.create_index(
-        "idx_note_embedding_hnsw",
-        "note",
-        ["embedding"],
-        unique=False,
-        postgresql_using="hnsw",
-        postgresql_ops={"embedding": "vector_cosine_ops"},
-        if_not_exists=True,
-    )
+    if EMBEDDING_DIMENSION <= HNSW_MAX_DIMENSIONS:
+        op.create_index(
+            "idx_note_embedding_hnsw",
+            "note",
+            ["embedding"],
+            unique=False,
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            if_not_exists=True,
+        )
     op.create_index(
         "idx_note_title_fts",
         "note",
@@ -557,15 +562,16 @@ def upgrade() -> None:
         postgresql_using="gin",
         if_not_exists=True,
     )
-    op.create_index(
-        "idx_source_embedding_hnsw",
-        "source_embedding",
-        ["embedding"],
-        unique=False,
-        postgresql_using="hnsw",
-        postgresql_ops={"embedding": "vector_cosine_ops"},
-        if_not_exists=True,
-    )
+    if EMBEDDING_DIMENSION <= HNSW_MAX_DIMENSIONS:
+        op.create_index(
+            "idx_source_embedding_hnsw",
+            "source_embedding",
+            ["embedding"],
+            unique=False,
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            if_not_exists=True,
+        )
     op.create_index(
         op.f("ix_source_embedding_source_id"),
         "source_embedding",
@@ -604,15 +610,16 @@ def upgrade() -> None:
         postgresql_using="gin",
         if_not_exists=True,
     )
-    op.create_index(
-        "idx_source_insight_hnsw",
-        "source_insight",
-        ["embedding"],
-        unique=False,
-        postgresql_using="hnsw",
-        postgresql_ops={"embedding": "vector_cosine_ops"},
-        if_not_exists=True,
-    )
+    if EMBEDDING_DIMENSION <= HNSW_MAX_DIMENSIONS:
+        op.create_index(
+            "idx_source_insight_hnsw",
+            "source_insight",
+            ["embedding"],
+            unique=False,
+            postgresql_using="hnsw",
+            postgresql_ops={"embedding": "vector_cosine_ops"},
+            if_not_exists=True,
+        )
     op.create_index(
         op.f("ix_source_insight_source_id"),
         "source_insight",

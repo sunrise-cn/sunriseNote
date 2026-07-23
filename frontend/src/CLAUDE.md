@@ -28,7 +28,7 @@ User interactions trigger mutations/queries via hooks, which communicate with th
 - **Router groups** `(auth)`, `(dashboard)` organize routes by feature without affecting URL
 
 ### Components (`src/components/`) — Feature-Specific UI
-- **layout**: `AppShell.tsx`, `AppSidebar.tsx` — main layout wrapper used by all pages
+- **layout**: `AppShell.tsx`, `TopNav.tsx`, `NotebookTabsBar.tsx` — main layout wrapper used by all pages (sidebar retired in favor of top navigation)
 - **providers**: `ThemeProvider`, `QueryProvider`, `ModalProvider` — app-wide context setup
 - **auth**: `LoginForm.tsx` — authentication UI
 - **common**: `CommandPalette`, `ErrorBoundary`, `ContextToggle`, `ModelSelector` — shared across pages

@@ -1,6 +1,7 @@
 'use client'
 
-import { AppSidebar } from './AppSidebar'
+import { TopNav } from './TopNav'
+import { NotebookTabsBar } from './NotebookTabsBar'
 import { SetupBanner } from './SetupBanner'
 
 interface AppShellProps {
@@ -9,12 +10,11 @@ interface AppShellProps {
 
 export function AppShell({ children }: AppShellProps) {
   return (
-    <div className="flex h-screen overflow-hidden">
-      <AppSidebar />
-      <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-        <SetupBanner />
-        {children}
-      </main>
+    <div className="flex h-screen flex-col overflow-hidden">
+      <TopNav />
+      <NotebookTabsBar />
+      <SetupBanner />
+      <main className="flex flex-1 min-h-0 flex-col overflow-hidden">{children}</main>
     </div>
   )
 }

@@ -1,20 +1,36 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
+import i18n from '@/lib/i18n'
+
+const DEFAULT_RETURN_PATH = '/sources'
+const DEFAULT_RETURN_LABEL_KEY = 'navigation.backToSources'
+const STALE_AFTER_MS = 3600000 // 1 hour
+
+interface ReturnToContext {
+  path: string
+  /**
+   * i18n key for the back-link label — never the literal text, so a label
+   * persisted in sessionStorage follows the active locale on restore.
+   */
+  labelKey?: string
+  preserveState?: {
+    scrollPosition?: number
+    highlightItemId?: string
+    timestamp?: number
+  }
+}
 
 interface NavigationState {
-  returnTo?: {
-    path: string
-    label: string
-    preserveState?: {
-      scrollPosition?: number
-      highlightItemId?: string
-      timestamp?: number
-    }
-  }
-  setReturnTo: (path: string, label: string, preserveState?: object) => void
+  returnTo?: ReturnToContext
+  setReturnTo: (path: string, labelKey?: string, preserveState?: object) => void
   clearReturnTo: () => void
   getReturnPath: () => string
   getReturnLabel: () => string
+}
+
+function isStale(returnTo: ReturnToContext | undefined): boolean {
+  const timestamp = returnTo?.preserveState?.timestamp
+  return Boolean(timestamp && Date.now() - timestamp > STALE_AFTER_MS)
 }
 
 export const useNavigationStore = create<NavigationState>()(
@@ -22,10 +38,10 @@ export const useNavigationStore = create<NavigationState>()(
     (set, get) => ({
       returnTo: undefined,
 
-      setReturnTo: (path, label, preserveState) => set({
+      setReturnTo: (path, labelKey, preserveState) => set({
         returnTo: {
           path,
-          label,
+          labelKey,
           preserveState: {
             ...preserveState,
             timestamp: Date.now()
@@ -40,15 +56,12 @@ export const useNavigationStore = create<NavigationState>()(
         const returnTo = state.returnTo
 
         // Check if context is stale (older than 1 hour)
-        if (returnTo?.preserveState?.timestamp) {
-          const isStale = Date.now() - returnTo.preserveState.timestamp > 3600000
-          if (isStale) {
-            set({ returnTo: undefined })
-            return '/sources'
-          }
+        if (isStale(returnTo)) {
+          set({ returnTo: undefined })
+          return DEFAULT_RETURN_PATH
         }
 
-        return returnTo?.path || '/sources'
+        return returnTo?.path || DEFAULT_RETURN_PATH
       },
 
       getReturnLabel: () => {
@@ -56,19 +69,25 @@ export const useNavigationStore = create<NavigationState>()(
         const returnTo = state.returnTo
 
         // Check if context is stale (older than 1 hour)
-        if (returnTo?.preserveState?.timestamp) {
-          const isStale = Date.now() - returnTo.preserveState.timestamp > 3600000
-          if (isStale) {
-            set({ returnTo: undefined })
-            return 'Back to Sources'
-          }
+        if (isStale(returnTo)) {
+          set({ returnTo: undefined })
+          return i18n.t(DEFAULT_RETURN_LABEL_KEY, '返回来源')
         }
 
-        return returnTo?.label || 'Back to Sources'
+        return i18n.t(returnTo?.labelKey || DEFAULT_RETURN_LABEL_KEY, '返回来源')
       }
     }),
     {
       name: 'navigation-storage',
+      version: 1,
+      migrate: (persistedState, version) => {
+        // v0 stored a literal English `label`; drop that context rather than
+        // carrying a frozen-language string forward.
+        if (version < 1 && persistedState && typeof persistedState === 'object') {
+          return { ...(persistedState as NavigationState), returnTo: undefined }
+        }
+        return persistedState as NavigationState
+      },
       storage: {
         getItem: (name: string) => {
           try {

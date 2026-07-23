@@ -68,6 +68,8 @@ function getSourceDefaultMode(source: SourceListResponse): SourceMode {
 interface GeneratePodcastDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** 传入时预填并锁定内容选择到该笔记本（Studio 栏「生成播客」入口） */
+  defaultNotebookId?: string
 }
 
 interface NotebookSummary {
@@ -394,7 +396,7 @@ function ContentSelectionPanel({
   )
 }
 
-export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDialogProps) {
+export function GeneratePodcastDialog({ open, onOpenChange, defaultNotebookId }: GeneratePodcastDialogProps) {
   const { t } = useTranslation()
   const { toast } = useToast()
   const queryClient = useQueryClient()
@@ -421,9 +423,28 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
     [episodeProfilesQuery.episodeProfiles]
   )
 
+  // 锁定笔记本时只展示/查询该笔记本（索引需与下方 queries/summaries 对齐）
+  const visibleNotebooks = useMemo(
+    () =>
+      defaultNotebookId
+        ? notebooks.filter((notebook) => notebook.id === defaultNotebookId)
+        : notebooks,
+    [notebooks, defaultNotebookId]
+  )
+
+  // 锁定笔记本：打开时自动展开，触发其来源/笔记加载与默认勾选
+  useEffect(() => {
+    if (!open || !defaultNotebookId) {
+      return
+    }
+    setExpandedNotebooks((prev) =>
+      prev.includes(defaultNotebookId) ? prev : [defaultNotebookId]
+    )
+  }, [open, defaultNotebookId])
+
   // Fetch sources and notes for notebooks using useQueries
   const sourcesQueries = useQueries({
-    queries: notebooks.map((notebook) => ({
+    queries: visibleNotebooks.map((notebook) => ({
       queryKey: QUERY_KEYS.sources(notebook.id),
       queryFn: () => sourcesApi.list({ notebook_id: notebook.id }),
       enabled:
@@ -433,7 +454,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
   })
 
   const notesQueries = useQueries({
-    queries: notebooks.map((notebook) => ({
+    queries: visibleNotebooks.map((notebook) => ({
       queryKey: QUERY_KEYS.notes(notebook.id),
       queryFn: () => notesApi.list({ notebook_id: notebook.id }),
       enabled:
@@ -444,19 +465,19 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
 
   const sourcesByNotebook = useMemo<Record<string, SourceListResponse[]>>(() => {
     const map: Record<string, SourceListResponse[]> = {}
-    notebooks.forEach((notebook, index) => {
+    visibleNotebooks.forEach((notebook, index) => {
       map[notebook.id] = sourcesQueries[index]?.data ?? []
     })
     return map
-  }, [notebooks, sourcesQueries])
+  }, [visibleNotebooks, sourcesQueries])
 
   const notesByNotebook = useMemo<Record<string, NoteResponse[]>>(() => {
     const map: Record<string, NoteResponse[]> = {}
-    notebooks.forEach((notebook, index) => {
+    visibleNotebooks.forEach((notebook, index) => {
       map[notebook.id] = notesQueries[index]?.data ?? []
     })
     return map
-  }, [notebooks, notesQueries])
+  }, [visibleNotebooks, notesQueries])
 
   // Stable key for fetching state - only changes when actual fetching states change
   const fetchingKey = useMemo(
@@ -467,13 +488,13 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
   // Stable set of notebook IDs that are currently fetching sources
   const fetchingNotebookIds = useMemo(() => {
     const ids = new Set<string>()
-    notebooks.forEach((notebook, index) => {
+    visibleNotebooks.forEach((notebook, index) => {
       if (sourcesQueries[index]?.isFetching) {
         ids.add(notebook.id)
       }
     })
     return ids
-  }, [notebooks, fetchingKey])
+  }, [visibleNotebooks, fetchingKey])
 
   // Create a stable key based on actual data to prevent effect running on every render
   // Only changes when actual source/note IDs change, not on every useQueries reference change
@@ -498,7 +519,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
       let changed = false
       const next = { ...prev }
 
-      notebooks.forEach((notebook, index) => {
+      visibleNotebooks.forEach((notebook, index) => {
         const sources = sourcesQueries[index]?.data
         const notes = notesQueries[index]?.data
 
@@ -535,7 +556,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
       return changed ? next : prev
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, notebooks, dataKey])
+  }, [open, visibleNotebooks, dataKey])
 
   const resetState = useCallback(() => {
     setExpandedNotebooks([])
@@ -629,7 +650,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
   }, [episodeProfileId, episodeProfiles])
 
   const selectedNotebookSummaries = useMemo(() => {
-    return notebooks.map((notebook) => {
+    return visibleNotebooks.map((notebook) => {
       const selection = selections[notebook.id]
       if (!selection) {
         return { notebookId: notebook.id, sources: 0, notes: 0 }
@@ -642,7 +663,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
       ).length
       return { notebookId: notebook.id, sources: sourcesCount, notes: notesCount }
     })
-  }, [notebooks, selections])
+  }, [visibleNotebooks, selections])
 
   const handleNotebookToggle = useCallback(
     (notebookId: string, checked: boolean | 'indeterminate') => {
@@ -815,6 +836,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
         speaker_profile: selectedEpisodeProfile.speaker_config,
         episode_name: episodeName.trim(),
         content,
+        notebook_id: defaultNotebookId ?? undefined,
         briefing_suffix: instructions.trim() ? instructions.trim() : undefined,
       }
 
@@ -842,6 +864,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
     }
   }, [
     buildContentFromSelections,
+    defaultNotebookId,
     episodeName,
     generatePodcast,
     instructions,
@@ -871,7 +894,7 @@ export function GeneratePodcastDialog({ open, onOpenChange }: GeneratePodcastDia
 
         <div className="grid gap-6 md:grid-cols-[2fr_1fr] xl:grid-cols-[3fr_1fr]">
           <ContentSelectionPanel
-            notebooks={notebooks}
+            notebooks={visibleNotebooks}
             isLoading={notebooksQuery.isLoading}
             selectedNotebookSummaries={selectedNotebookSummaries}
             tokenCount={tokenCount}

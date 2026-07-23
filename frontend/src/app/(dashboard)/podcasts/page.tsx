@@ -36,7 +36,7 @@ export default function PodcastsPage() {
           </header>
 
           {hasUnconfiguredProfiles ? (
-            <Alert className="bg-amber-50 text-amber-900 border-amber-200">
+            <Alert className="border-primary/20 bg-primary/5 [&>svg]:text-primary">
               <AlertTriangle className="h-4 w-4" />
               <AlertTitle>{t('podcasts.setupRequired')}</AlertTitle>
               <AlertDescription>
@@ -50,19 +50,16 @@ export default function PodcastsPage() {
             onValueChange={(value) => setActiveTab(value as 'episodes' | 'templates')}
             className="space-y-6"
           >
-            <div className="space-y-2">
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('podcasts.chooseAView')}</p>
-              <TabsList aria-label={t('common.accessibility.podcastViews')} className="w-full max-w-md">
-                <TabsTrigger value="episodes">
-                  <Mic className="h-4 w-4" />
-                  {t('podcasts.episodesTab')}
-                </TabsTrigger>
-                <TabsTrigger value="templates">
-                  <LayoutTemplate className="h-4 w-4" />
-                  {t('podcasts.templatesTab')}
-                </TabsTrigger>
-              </TabsList>
-            </div>
+            <TabsList aria-label={t('common.accessibility.podcastViews')}>
+              <TabsTrigger value="episodes">
+                <Mic className="h-4 w-4" />
+                {t('podcasts.episodesTab')}
+              </TabsTrigger>
+              <TabsTrigger value="templates">
+                <LayoutTemplate className="h-4 w-4" />
+                {t('podcasts.templatesTab')}
+              </TabsTrigger>
+            </TabsList>
 
             <TabsContent value="episodes">
               <EpisodesTab />

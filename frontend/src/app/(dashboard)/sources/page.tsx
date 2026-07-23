@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { sourcesApi } from '@/lib/api/sources'
 import { SourceListResponse } from '@/lib/types/api'
@@ -8,18 +8,28 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { EmptyState } from '@/components/common/EmptyState'
 import { AppShell } from '@/components/layout/AppShell'
 import { ConfirmDialog } from '@/components/common/ConfirmDialog'
-import { FileText, Link as LinkIcon, Upload, AlignLeft, Trash2, ArrowUpDown } from 'lucide-react'
-import { formatDistanceToNow } from 'date-fns'
-import { Badge } from '@/components/ui/badge'
+import { SourceCard } from '@/components/sources/SourceCard'
+import { AddSourceDialog } from '@/components/sources/AddSourceDialog'
+import { FileText, Link as LinkIcon, Upload, AlignLeft, Plus, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useTranslation } from '@/lib/hooks/use-translation'
-import { getDateLocale } from '@/lib/utils/date-locale'
+import { useRetrySource } from '@/lib/hooks/use-sources'
 import { cn } from '@/lib/utils'
 import { toast } from 'sonner'
 import { getApiErrorKey } from '@/lib/utils/error-handler'
 
+type SourceTypeFilter = 'all' | 'link' | 'file' | 'text'
+
+function getSourceTypeKey(source: SourceListResponse): Exclude<SourceTypeFilter, 'all'> {
+  if (source.asset?.url) return 'link'
+  if (source.asset?.file_path) return 'file'
+  return 'text'
+}
+
 export default function SourcesPage() {
-  const { t, language } = useTranslation()
+  const { t } = useTranslation()
   const [sources, setSources] = useState<SourceListResponse[]>([])
   const [loading, setLoading] = useState(true)
   const [loadingMore, setLoadingMore] = useState(false)
@@ -27,13 +37,18 @@ export default function SourcesPage() {
   const [selectedIndex, setSelectedIndex] = useState(0)
   const [sortBy, setSortBy] = useState<'created' | 'updated'>('updated')
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [typeFilter, setTypeFilter] = useState<SourceTypeFilter>('all')
+  const [addDialogOpen, setAddDialogOpen] = useState(false)
   const [deleteDialog, setDeleteDialog] = useState<{ open: boolean; source: SourceListResponse | null }>({
     open: false,
     source: null
   })
   const router = useRouter()
-  const tableRef = useRef<HTMLTableElement>(null)
+  const retrySource = useRetrySource()
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const sourcesRef = useRef<SourceListResponse[]>([])
+  sourcesRef.current = sources
   const offsetRef = useRef(0)
   const loadingMoreRef = useRef(false)
   const hasMoreRef = useRef(true)
@@ -90,81 +105,88 @@ export default function SourcesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sortBy, sortOrder])
 
-  useEffect(() => {
-    // Focus the table when component mounts or sources change
-    if (sources.length > 0 && tableRef.current) {
-      tableRef.current.focus()
+  // Client-side filtering over the loaded pages (title search + type chips)
+  const normalizedQuery = searchTerm.trim().toLowerCase()
+  const filteredSources = useMemo(() => {
+    return sources.filter((source) => {
+      if (typeFilter !== 'all' && getSourceTypeKey(source) !== typeFilter) {
+        return false
+      }
+      if (!normalizedQuery) {
+        return true
+      }
+      const title = (source.title || '').toLowerCase()
+      const url = (source.asset?.url || '').toLowerCase()
+      return title.includes(normalizedQuery) || url.includes(normalizedQuery)
+    })
+  }, [sources, typeFilter, normalizedQuery])
+
+  const typeCounts = useMemo(() => {
+    const counts: Record<SourceTypeFilter, number> = { all: sources.length, link: 0, file: 0, text: 0 }
+    for (const source of sources) {
+      counts[getSourceTypeKey(source)] += 1
     }
+    return counts
   }, [sources])
 
+  // Keyboard navigation across the card grid (linear move; Enter opens)
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (sources.length === 0) return
+      if (filteredSources.length === 0) return
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
+
+      const scrollToSelectedCard = (index: number) => {
+        setTimeout(() => {
+          const container = scrollContainerRef.current
+          if (!container) return
+          const cards = container.querySelectorAll('[data-source-card]')
+          const card = cards[index] as HTMLElement | undefined
+          card?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+        }, 0)
+      }
 
       switch (e.key) {
         case 'ArrowDown':
+        case 'ArrowRight':
           e.preventDefault()
           setSelectedIndex((prev) => {
-            const newIndex = Math.min(prev + 1, sources.length - 1)
-            // Scroll to keep selected row visible
-            setTimeout(() => scrollToSelectedRow(newIndex), 0)
+            const newIndex = Math.min(prev + 1, filteredSources.length - 1)
+            scrollToSelectedCard(newIndex)
             return newIndex
           })
           break
         case 'ArrowUp':
+        case 'ArrowLeft':
           e.preventDefault()
           setSelectedIndex((prev) => {
             const newIndex = Math.max(prev - 1, 0)
-            // Scroll to keep selected row visible
-            setTimeout(() => scrollToSelectedRow(newIndex), 0)
+            scrollToSelectedCard(newIndex)
             return newIndex
           })
           break
         case 'Enter':
           e.preventDefault()
-          if (sources[selectedIndex]) {
-            router.push(`/sources/${sources[selectedIndex].id}`)
+          if (filteredSources[selectedIndex]) {
+            router.push(`/sources/${filteredSources[selectedIndex].id}`)
           }
           break
         case 'Home':
           e.preventDefault()
           setSelectedIndex(0)
-          setTimeout(() => scrollToSelectedRow(0), 0)
+          scrollToSelectedCard(0)
           break
         case 'End':
           e.preventDefault()
-          const lastIndex = sources.length - 1
-          setSelectedIndex(lastIndex)
-          setTimeout(() => scrollToSelectedRow(lastIndex), 0)
+          setSelectedIndex(filteredSources.length - 1)
+          scrollToSelectedCard(filteredSources.length - 1)
           break
       }
     }
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [sources, selectedIndex, router])
-
-  const scrollToSelectedRow = (index: number) => {
-    const scrollContainer = scrollContainerRef.current
-    if (!scrollContainer) return
-
-    // Find the selected row element
-    const rows = scrollContainer.querySelectorAll('tbody tr')
-    const selectedRow = rows[index] as HTMLElement
-    if (!selectedRow) return
-
-    const containerRect = scrollContainer.getBoundingClientRect()
-    const rowRect = selectedRow.getBoundingClientRect()
-
-    // Check if row is above visible area
-    if (rowRect.top < containerRect.top) {
-      selectedRow.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-    // Check if row is below visible area
-    else if (rowRect.bottom > containerRect.bottom) {
-      selectedRow.scrollIntoView({ behavior: 'smooth', block: 'end' })
-    }
-  }
+  }, [filteredSources, selectedIndex, router])
 
   // Set up scroll listener after sources are loaded
   useEffect(() => {
@@ -202,38 +224,29 @@ export default function SourcesPage() {
     }
   }, [fetchSources, sources.length])
 
-  const toggleSort = (field: 'created' | 'updated') => {
-    if (sortBy === field) {
-      // Toggle order if clicking the same field
-      setSortOrder(prev => prev === 'asc' ? 'desc' : 'asc')
-    } else {
-      // Switch to new field with default desc order
-      setSortBy(field)
-      setSortOrder('desc')
-    }
+  const handleSortChange = (value: string) => {
+    const [field, order] = value.split(':') as ['created' | 'updated', 'asc' | 'desc']
+    setSortBy(field)
+    setSortOrder(order)
   }
 
-  const getSourceIcon = (source: SourceListResponse) => {
-    if (source.asset?.url) return <LinkIcon className="h-4 w-4" />
-    if (source.asset?.file_path) return <Upload className="h-4 w-4" />
-    return <AlignLeft className="h-4 w-4" />
-  }
-
-  const getSourceType = (source: SourceListResponse) => {
-    if (source.asset?.url) return t('sources.type.link')
-    if (source.asset?.file_path) return t('sources.type.file')
-    return t('sources.type.text')
-  }
-
-  const handleRowClick = useCallback((index: number, sourceId: string) => {
+  const handleCardClick = useCallback((index: number, sourceId: string) => {
     setSelectedIndex(index)
     router.push(`/sources/${sourceId}`)
   }, [router])
 
-  const handleDeleteClick = useCallback((e: React.MouseEvent, source: SourceListResponse) => {
-    e.stopPropagation() // Prevent row click
+  const handleDeleteRequest = useCallback((sourceId: string) => {
+    const source = sourcesRef.current.find(s => s.id === sourceId) ?? null
     setDeleteDialog({ open: true, source })
   }, [])
+
+  const handleRetry = useCallback(async (sourceId: string) => {
+    try {
+      await retrySource.mutateAsync(sourceId)
+    } catch (error) {
+      console.error('Failed to retry source:', error)
+    }
+  }, [retrySource])
 
   const handleDeleteConfirm = async () => {
     if (!deleteDialog.source) return
@@ -251,6 +264,13 @@ export default function SourcesPage() {
     }
   }
 
+  const typeChips: { value: SourceTypeFilter; label: string; icon?: React.ReactNode }[] = [
+    { value: 'all', label: t('sources.filterAll', '全部') },
+    { value: 'link', label: t('sources.type.link'), icon: <LinkIcon className="h-3.5 w-3.5" /> },
+    { value: 'file', label: t('sources.type.file'), icon: <Upload className="h-3.5 w-3.5" /> },
+    { value: 'text', label: t('sources.type.text'), icon: <AlignLeft className="h-3.5 w-3.5" /> },
+  ]
+
   if (loading) {
     return (
       <AppShell>
@@ -265,7 +285,7 @@ export default function SourcesPage() {
     return (
       <AppShell>
         <div className="flex h-full items-center justify-center">
-          <p className="text-red-500">{error}</p>
+          <p className="text-destructive">{error}</p>
         </div>
       </AppShell>
     )
@@ -274,150 +294,127 @@ export default function SourcesPage() {
   if (sources.length === 0) {
     return (
       <AppShell>
-        <EmptyState
-          icon={FileText}
-          title={t('sources.noSourcesYet')}
-          description={t('sources.allSourcesDescShort')}
-        />
+        <div className="flex-1 overflow-y-auto p-6">
+          <div className="mb-6 flex items-center gap-3">
+            <h1 className="text-2xl font-semibold">{t('sources.allSources')}</h1>
+            <Button className="ml-auto" onClick={() => setAddDialogOpen(true)}>
+              <Plus className="h-4 w-4 mr-2" />
+              {t('sources.add')}
+            </Button>
+          </div>
+          <EmptyState
+            icon={FileText}
+            title={t('sources.noSourcesYet')}
+            description={t('sources.allSourcesDescShort')}
+          />
+        </div>
+        <AddSourceDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} />
       </AppShell>
     )
   }
 
   return (
     <AppShell>
-      <div className="flex flex-col h-full w-full max-w-none px-6 py-6">
-        <div className="mb-6 flex-shrink-0">
-          <h1 className="text-3xl font-bold">{t('sources.allSources')}</h1>
-          <p className="mt-2 text-muted-foreground">
-            {t('sources.allSourcesDesc')}
-          </p>
+      <div className="flex h-full flex-col px-6 pt-6">
+        {/* Page header */}
+        <div className="mb-4 flex flex-shrink-0 flex-wrap items-center gap-3">
+          <h1 className="text-2xl font-semibold">{t('sources.allSources')}</h1>
+          <span className="rounded-md bg-muted px-2 py-0.5 text-xs text-muted-foreground">
+            {sources.length}
+          </span>
+          <Button className="ml-auto" onClick={() => setAddDialogOpen(true)}>
+            <Plus className="h-4 w-4 mr-2" />
+            {t('sources.add')}
+          </Button>
         </div>
 
-        <div ref={scrollContainerRef} className="flex-1 rounded-md border overflow-auto">
-          <table
-            ref={tableRef}
-            tabIndex={0}
-            className="w-full min-w-[800px] outline-none table-fixed"
-          >
-            <colgroup>
-              <col className="w-[120px]" />
-              <col className="w-auto" />
-              <col className="w-[140px]" />
-              <col className="w-[100px]" />
-              <col className="w-[100px]" />
-              <col className="w-[100px]" />
-            </colgroup>
-            <thead className="sticky top-0 bg-background z-10">
-              <tr className="border-b bg-muted/50">
-                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
-                  {t('common.type')}
-                </th>
-                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground">
-                  {t('common.title')}
-                </th>
-                <th className="h-12 px-4 text-left align-middle font-medium text-muted-foreground hidden sm:table-cell">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => toggleSort('created')}
-                    className="h-8 px-2 hover:bg-muted"
-                  >
-                    {t('common.created_label')}
-                    <ArrowUpDown className={cn(
-                      "ml-2 h-3 w-3",
-                      sortBy === 'created' ? 'opacity-100' : 'opacity-30'
-                    )} />
-                    {sortBy === 'created' && (
-                      <span className="ml-1 text-xs">
-                        {sortOrder === 'asc' ? '↑' : '↓'}
-                      </span>
-                    )}
-                  </Button>
-                </th>
-                <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground hidden md:table-cell">
-                  {t('sources.insights')}
-                </th>
-                <th className="h-12 px-4 text-center align-middle font-medium text-muted-foreground hidden lg:table-cell">
-                  {t('sources.embedded')}
-                </th>
-                <th className="h-12 px-4 text-right align-middle font-medium text-muted-foreground">
-                  {t('common.actions')}
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {sources.map((source, index) => (
-                <tr
+        {/* Filters row */}
+        <div className="mb-4 flex flex-shrink-0 flex-wrap items-center gap-3">
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder={t('sources.searchPlaceholder')}
+              autoComplete="off"
+              aria-label={t('sources.searchPlaceholder')}
+              className="pl-9"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {typeChips.map((chip) => (
+              <button
+                key={chip.value}
+                type="button"
+                onClick={() => { setTypeFilter(chip.value); setSelectedIndex(0) }}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-full border bg-card px-3.5 py-1.5 text-xs text-muted-foreground transition-colors',
+                  typeFilter === chip.value
+                    ? 'border-primary/20 bg-primary/5 font-medium text-primary'
+                    : 'hover:bg-muted'
+                )}
+              >
+                {chip.icon}
+                {chip.label}
+                <span className="text-[11px] opacity-70">{typeCounts[chip.value]}</span>
+              </button>
+            ))}
+          </div>
+          <Select value={`${sortBy}:${sortOrder}`} onValueChange={handleSortChange}>
+            <SelectTrigger className="ml-auto w-[150px]" aria-label={t('common.actions')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="updated:desc">{t('common.updated_label')} ↓</SelectItem>
+              <SelectItem value="updated:asc">{t('common.updated_label')} ↑</SelectItem>
+              <SelectItem value="created:desc">{t('common.created_label')} ↓</SelectItem>
+              <SelectItem value="created:asc">{t('common.created_label')} ↑</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Card grid */}
+        <div ref={scrollContainerRef} className="flex-1 overflow-y-auto pb-6">
+          {filteredSources.length === 0 ? (
+            <EmptyState
+              icon={FileText}
+              title={t('common.noMatches')}
+              description={t('common.tryDifferentSearch')}
+            />
+          ) : (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] gap-3.5">
+              {filteredSources.map((source, index) => (
+                <div
                   key={source.id}
-                  onClick={() => handleRowClick(index, source.id)}
+                  data-source-card
                   onMouseEnter={() => setSelectedIndex(index)}
                   className={cn(
-                    "border-b transition-colors cursor-pointer",
-                    selectedIndex === index
-                      ? "bg-accent"
-                      : "hover:bg-muted/50"
+                    'rounded-xl',
+                    selectedIndex === index && 'ring-2 ring-primary/40'
                   )}
                 >
-                  <td className="h-12 px-4">
-                    <div className="flex items-center gap-2">
-                      {getSourceIcon(source)}
-                      <Badge variant="secondary" className="text-xs">
-                        {getSourceType(source)}
-                      </Badge>
-                    </div>
-                  </td>
-                  <td className="h-12 px-4">
-                    <div className="flex flex-col overflow-hidden">
-                      <span className="font-medium truncate">
-                        {source.title || t('sources.untitledSource')}
-                      </span>
-                      {source.asset?.url && (
-                        <span className="text-xs text-muted-foreground truncate">
-                          {source.asset.url}
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="h-12 px-4 text-muted-foreground text-sm hidden sm:table-cell">
-                    {formatDistanceToNow(new Date(source.created), { 
-                      addSuffix: true,
-                      locale: getDateLocale(language)
-                    })}
-                  </td>
-                  <td className="h-12 px-4 text-center hidden md:table-cell">
-                    <span className="text-sm font-medium">{source.insights_count || 0}</span>
-                  </td>
-                  <td className="h-12 px-4 text-center hidden lg:table-cell">
-                    <Badge variant={source.embedded ? "default" : "secondary"} className="text-xs">
-                      {source.embedded ? t('sources.yes') : t('sources.no')}
-                    </Badge>
-                  </td>
-                  <td className="h-12 px-4 text-right">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={(e) => handleDeleteClick(e, source)}
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </td>
-                </tr>
+                  <SourceCard
+                    source={source}
+                    className="h-full"
+                    onClick={(sourceId) => handleCardClick(index, sourceId)}
+                    onDelete={handleDeleteRequest}
+                    onRetry={handleRetry}
+                    onRefresh={() => fetchSources(true)}
+                  />
+                </div>
               ))}
-              {loadingMore && (
-                <tr>
-                  <td colSpan={6} className="h-16 text-center">
-                    <div className="flex items-center justify-center">
-                      <LoadingSpinner />
-                      <span className="ml-2 text-muted-foreground">{t('sources.loadingMore')}</span>
-                    </div>
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+            </div>
+          )}
+          {loadingMore && (
+            <div className="flex items-center justify-center py-6">
+              <LoadingSpinner />
+              <span className="ml-2 text-muted-foreground">{t('sources.loadingMore')}</span>
+            </div>
+          )}
         </div>
       </div>
+
+      <AddSourceDialog open={addDialogOpen} onOpenChange={setAddDialogOpen} />
 
       <ConfirmDialog
         open={deleteDialog.open}

@@ -2,22 +2,16 @@
 
 import { useRouter } from 'next/navigation'
 import { NotebookResponse } from '@/lib/types/api'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { MoreHorizontal, Archive, ArchiveRestore, Trash2, FileText, StickyNote } from 'lucide-react'
+import { Archive, ArchiveRestore, Trash2 } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
 import { useUpdateNotebook } from '@/lib/hooks/use-notebooks'
 import { NotebookDeleteDialog } from './NotebookDeleteDialog'
 import { useState } from 'react'
 import { useTranslation } from '@/lib/hooks/use-translation'
 import { getDateLocale } from '@/lib/utils/date-locale'
+import { cn } from '@/lib/utils'
+
 interface NotebookCardProps {
   notebook: NotebookResponse
 }
@@ -36,95 +30,86 @@ export function NotebookCard({ notebook }: NotebookCardProps) {
     })
   }
 
+  const handleDeleteClick = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setShowDeleteDialog(true)
+  }
+
   const handleCardClick = () => {
+    // Remember the landing notebook for smart landing on `/` (see draft/09 §1.1)
+    if (typeof window !== 'undefined') {
+      window.localStorage.setItem('sn.lastNotebookId', notebook.id)
+    }
     router.push(`/notebooks/${encodeURIComponent(notebook.id)}`)
   }
 
   return (
     <>
-      <Card 
-        className="group card-hover"
+      <div
+        role="button"
+        tabIndex={0}
         onClick={handleCardClick}
-        style={{ cursor: 'pointer' }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') {
+            handleCardClick()
+          }
+        }}
+        className={cn(
+          'group relative flex h-[150px] cursor-pointer flex-col rounded-xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-md',
+          notebook.archived && 'bg-muted/50 opacity-75 shadow-none'
+        )}
       >
-          <CardHeader className="pb-3">
-            <div className="flex items-start justify-between">
-              <div className="flex-1 min-w-0">
-                <CardTitle className="text-base truncate group-hover:text-primary transition-colors">
-                  {notebook.name}
-                </CardTitle>
-                {notebook.archived && (
-                  <Badge variant="secondary" className="mt-1">
-                    {t('notebooks.archived')}
-                  </Badge>
-                )}
-              </div>
-              
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <MoreHorizontal className="h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                  <DropdownMenuItem onClick={handleArchiveToggle}>
-                    {notebook.archived ? (
-                      <>
-                        <ArchiveRestore className="h-4 w-4 mr-2" />
-                        {t('notebooks.unarchive')}
-                      </>
-                    ) : (
-                      <>
-                        <Archive className="h-4 w-4 mr-2" />
-                        {t('notebooks.archive')}
-                      </>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={(e) => {
-                      e.stopPropagation()
-                      setShowDeleteDialog(true)
-                    }}
-                    className="text-red-600"
-                  >
-                    <Trash2 className="h-4 w-4 mr-2" />
-                    {t('common.delete')}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </CardHeader>
-          
-          <CardContent>
-            <CardDescription className="line-clamp-2 text-sm">
-              {notebook.description || t('chat.noDescription')}
-            </CardDescription>
+        {/* Hover-revealed actions */}
+        <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7"
+            onClick={handleArchiveToggle}
+            title={notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
+            aria-label={notebook.archived ? t('notebooks.unarchive') : t('notebooks.archive')}
+          >
+            {notebook.archived ? (
+              <ArchiveRestore className="h-4 w-4" />
+            ) : (
+              <Archive className="h-4 w-4" />
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-7 w-7 hover:text-destructive"
+            onClick={handleDeleteClick}
+            title={t('common.delete')}
+            aria-label={t('common.delete')}
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
 
-            <div className="mt-3 text-xs text-muted-foreground">
-              {t('common.updated').replace('{time}', formatDistanceToNow(new Date(notebook.updated), { 
-                addSuffix: true,
-                locale: getDateLocale(language)
-              }))}
-            </div>
+        <div className="text-[28px] leading-none">📓</div>
+        <h3 className="mt-2 truncate text-[15px] font-semibold transition-colors group-hover:text-primary">
+          {notebook.name}
+        </h3>
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          {notebook.description || t('chat.noDescription')}
+        </p>
 
-            {/* Item counts footer */}
-            <div className="mt-3 flex items-center gap-1.5 border-t pt-3">
-              <Badge variant="outline" className="text-xs flex items-center gap-1 px-1.5 py-0.5 text-primary border-primary/50">
-                <FileText className="h-3 w-3" />
-                <span>{notebook.source_count}</span>
-              </Badge>
-              <Badge variant="outline" className="text-xs flex items-center gap-1 px-1.5 py-0.5 text-primary border-primary/50">
-                <StickyNote className="h-3 w-3" />
-                <span>{notebook.note_count}</span>
-              </Badge>
-            </div>
-          </CardContent>
-      </Card>
+        <div className="mt-auto flex items-center gap-1.5 pt-3 text-[11px] text-muted-foreground">
+          <span className="rounded-md bg-muted px-1.5 py-0.5">
+            {t('notebooks.sourcesCount', '{{count}} 来源', { count: notebook.source_count })}
+          </span>
+          <span className="rounded-md bg-muted px-1.5 py-0.5">
+            {t('notebooks.notesCount', '{{count}} 笔记', { count: notebook.note_count })}
+          </span>
+          <span className="ml-auto shrink-0">
+            {formatDistanceToNow(new Date(notebook.updated), {
+              addSuffix: true,
+              locale: getDateLocale(language)
+            })}
+          </span>
+        </div>
+      </div>
 
       <NotebookDeleteDialog
         open={showDeleteDialog}

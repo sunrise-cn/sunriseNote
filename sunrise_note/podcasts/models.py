@@ -224,6 +224,10 @@ class PodcastEpisode(ObjectModel):
     command: Optional[str] = Field(
         default=None, description="Link to command-queue job"
     )
+    notebook_id: Optional[str] = Field(
+        default=None,
+        description="Notebook this episode was generated from (NULL = unassociated)",
+    )
 
     model_config = ConfigDict(arbitrary_types_allowed=True)
 

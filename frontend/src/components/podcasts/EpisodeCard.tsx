@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { formatDistanceToNow } from 'date-fns'
 import { getDateLocale } from '@/lib/utils/date-locale'
-import { InfoIcon, RefreshCcw, Trash2 } from 'lucide-react'
+import { InfoIcon, Play, RefreshCcw, Trash2 } from 'lucide-react'
 
-import { resolvePodcastAssetUrl } from '@/lib/api/podcasts'
+import { usePodcastAudio } from '@/lib/hooks/use-podcast-audio'
+import { usePlayerStore } from '@/lib/stores/player-store'
 import { EpisodeStatus, FAILED_EPISODE_STATUSES, PodcastEpisode } from '@/lib/types/podcasts'
 import { cn } from '@/lib/utils'
 import {
@@ -49,31 +50,31 @@ const getSTATUS_META = (t: TFunction): Record<
 > => ({
   running: {
     label: t('podcasts.processingLabel'),
-    className: 'bg-amber-100 text-amber-800 border-amber-200',
+    className: 'bg-primary/10 text-primary border-primary/20',
   },
   processing: {
     label: t('podcasts.processingLabel'),
-    className: 'bg-amber-100 text-amber-800 border-amber-200',
+    className: 'bg-primary/10 text-primary border-primary/20',
   },
   completed: {
     label: t('podcasts.completedLabel'),
-    className: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+    className: 'bg-primary/10 text-primary border-primary/20',
   },
   failed: {
     label: t('podcasts.failedLabel'),
-    className: 'bg-red-100 text-red-800 border-red-200',
+    className: 'bg-destructive/10 text-destructive border-destructive/20',
   },
   error: {
     label: t('podcasts.failedLabel'),
-    className: 'bg-red-100 text-red-800 border-red-200',
+    className: 'bg-destructive/10 text-destructive border-destructive/20',
   },
   pending: {
     label: t('podcasts.pendingLabel'),
-    className: 'bg-sky-100 text-sky-800 border-sky-200',
+    className: 'bg-muted text-muted-foreground border-border',
   },
   submitted: {
     label: t('podcasts.pendingLabel'),
-    className: 'bg-sky-100 text-sky-800 border-sky-200',
+    className: 'bg-muted text-muted-foreground border-border',
   },
   unknown: {
     label: t('common.unknown'),
@@ -140,69 +141,16 @@ function extractTranscriptEntries(transcript: unknown): TranscriptEntry[] {
 
 export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: EpisodeCardProps) {
   const { t, language } = useTranslation()
-  const [audioSrc, setAudioSrc] = useState<string | undefined>()
-  const [audioError, setAudioError] = useState<string | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
+  const play = usePlayerStore((s) => s.play)
+
+  // 鉴权音频加载（PlayerBar 共享同一缓存，同集不重复下载）
+  const { audioUrl, hasError: audioError } = usePodcastAudio(episode)
 
   const outlineSegments = useMemo(() => extractOutlineSegments(episode.outline), [episode.outline])
   const transcriptEntries = useMemo(() => extractTranscriptEntries(episode.transcript), [episode.transcript])
 
-  useEffect(() => {
-    let revokeUrl: string | undefined
-    setAudioError(null)
-
-    // If backend exposed a protected endpoint, fetch it with auth headers
-    const loadProtectedAudio = async () => {
-      // First resolve the audio URL
-      const directAudioUrl = await resolvePodcastAssetUrl(episode.audio_url ?? episode.audio_file)
-
-      if (!directAudioUrl || !episode.audio_url) {
-        setAudioSrc(directAudioUrl)
-        return
-      }
-
-      try {
-        let token: string | undefined
-        if (typeof window !== 'undefined') {
-          const raw = window.localStorage.getItem('auth-storage')
-          if (raw) {
-            try {
-              const parsed = JSON.parse(raw)
-              token = parsed?.state?.token
-            } catch (error) {
-              console.error('Failed to parse auth storage', error)
-            }
-          }
-        }
-
-        const headers: HeadersInit = {}
-        if (token) {
-          headers.Authorization = `Bearer ${token}`
-        }
-
-        const response = await fetch(directAudioUrl, { headers })
-        if (!response.ok) {
-          throw new Error(`Audio request failed with status ${response.status}`)
-        }
-
-        const blob = await response.blob()
-        revokeUrl = URL.createObjectURL(blob)
-        setAudioSrc(revokeUrl)
-      } catch (error) {
-        console.error('Unable to load podcast audio', error)
-        setAudioError(t('podcasts.audioUnavailable'))
-        setAudioSrc(undefined)
-      }
-    }
-
-    void loadProtectedAudio()
-
-    return () => {
-      if (revokeUrl) {
-        URL.revokeObjectURL(revokeUrl)
-      }
-    }
-  }, [episode.audio_url, episode.audio_file, t])
+  const hasAudio = Boolean(episode.audio_url ?? episode.audio_file)
 
   const distance = episode.created
     ? formatDistanceToNow(new Date(episode.created), {
@@ -244,6 +192,11 @@ export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: 
             </p>
           </div>
           <div className="flex items-center gap-2">
+            {hasAudio ? (
+              <Button variant="outline" size="sm" onClick={() => play(episode)}>
+                <Play className="mr-2 h-4 w-4" /> {t('player.play', '播放')}
+              </Button>
+            ) : null}
             <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" size="sm">
@@ -259,10 +212,10 @@ export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: 
                   </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 overflow-hidden">
-                  {audioSrc ? (
-                    <audio controls preload="none" src={audioSrc} className="w-full" />
+                  {audioUrl ? (
+                    <audio controls preload="none" src={audioUrl} className="w-full" />
                   ) : audioError ? (
-                    <p className="text-sm text-destructive">{audioError}</p>
+                    <p className="text-sm text-destructive">{t('podcasts.audioUnavailable')}</p>
                   ) : null}
 
                   <Tabs defaultValue="summary" className="h-[60vh] flex flex-col">
@@ -417,16 +370,10 @@ export function EpisodeCard({ episode, onDelete, deleting, onRetry, retrying }: 
           </div>
         </div>
 
-        {audioSrc ? (
-          <audio controls preload="none" src={audioSrc} className="w-full" />
-        ) : audioError ? (
-          <p className="text-sm text-destructive">{audioError}</p>
-        ) : null}
-
         {isFailed && episode.error_message ? (
-          <div className="rounded-md border border-red-200 bg-red-50 p-3 dark:border-red-900 dark:bg-red-950/30">
-            <p className="text-xs font-medium text-red-800 dark:text-red-300">{t('podcasts.errorDetails')}</p>
-            <p className="mt-1 text-xs whitespace-pre-wrap text-red-700 dark:text-red-400">{episode.error_message}</p>
+          <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3">
+            <p className="text-xs font-medium text-destructive">{t('podcasts.errorDetails')}</p>
+            <p className="mt-1 text-xs whitespace-pre-wrap text-destructive/90">{episode.error_message}</p>
           </div>
         ) : null}
       </CardContent>

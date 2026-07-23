@@ -1,5 +1,6 @@
 import React from 'react'
 import { FileText, Lightbulb, FileEdit } from 'lucide-react'
+import { Citation } from '@/components/chat/Citation'
 
 export type ReferenceType = 'source' | 'note' | 'source_insight'
 
@@ -483,4 +484,156 @@ export function convertSourceReferencesLegacy(text: string): React.ReactNode {
   // For legacy support, just return text as-is
   // Components should migrate to new convertSourceReferences function
   return text
+}
+
+/**
+ * A single deduplicated citation of a message, numbered by first appearance.
+ */
+export interface CitationReference {
+  number: number
+  type: ReferenceType
+  id: string
+}
+
+export interface CitationContent {
+  /** Text with references replaced by numbered markdown links `[n](#ref-type-id)`. */
+  markdown: string
+  /** Deduplicated references in first-appearance order; number matches the inline badges. */
+  references: CitationReference[]
+}
+
+/**
+ * Convert references in a message to numbered citations WITHOUT appending a
+ * "References:" list (unlike convertReferencesToCompactMarkdown).
+ *
+ * The returned markdown is meant to be rendered with the link component from
+ * createCitationLinkComponent(), which turns each `[n](#ref-…)` link into an
+ * inline circular badge; the `references` array drives the source chips row
+ * rendered below the message.
+ *
+ * @param text - Original message text with raw `source:id` style references
+ * @returns Citation-ready markdown plus structured reference metadata
+ */
+export function convertReferencesToCitations(text: string): CitationContent {
+  const parsed = parseSourceReferences(text)
+
+  if (parsed.length === 0) {
+    return { markdown: text, references: [] }
+  }
+
+  // Deduplicate and assign numbers by first appearance within this message
+  const referenceMap = new Map<string, CitationReference>()
+  let nextNumber = 1
+  for (const reference of parsed) {
+    const key = `${reference.type}:${reference.id}`
+    if (!referenceMap.has(key)) {
+      referenceMap.set(key, {
+        number: nextNumber++,
+        type: reference.type,
+        id: reference.id
+      })
+    }
+  }
+
+  // Replace references with numbered citation links (from end to start)
+  let result = text
+  for (let i = parsed.length - 1; i >= 0; i--) {
+    const reference = parsed[i]
+    const refData = referenceMap.get(`${reference.type}:${reference.id}`)!
+
+    const refStart = reference.startIndex
+    const refEnd = reference.endIndex
+    const contextBefore = result.substring(Math.max(0, refStart - 2), refStart)
+    const contextAfter = result.substring(refEnd, Math.min(result.length, refEnd + 2))
+
+    let replaceStart = refStart
+    let replaceEnd = refEnd
+
+    if (contextBefore === '[[' && contextAfter.startsWith(']]')) {
+      replaceStart = refStart - 2
+      replaceEnd = refEnd + 2
+    } else if (contextBefore.endsWith('[') && contextAfter.startsWith(']')) {
+      replaceStart = refStart - 1
+      replaceEnd = refEnd + 1
+    }
+
+    const citationLink = `[${refData.number}](#ref-${reference.type}-${reference.id})`
+    result = result.substring(0, replaceStart) + citationLink + result.substring(replaceEnd)
+  }
+
+  return {
+    markdown: result,
+    references: Array.from(referenceMap.values())
+  }
+}
+
+/**
+ * Create a ReactMarkdown link component that renders citation links
+ * (`[n](#ref-type-id)`, produced by convertReferencesToCitations) as inline
+ * circular Citation badges. Regular links still open in a new tab.
+ *
+ * @param options.onReferenceClick - Click handler (opens the reference modal)
+ * @param options.resolveTitle - Optional resolver for the hover tooltip title
+ */
+export function createCitationLinkComponent(options: {
+  onReferenceClick: (type: ReferenceType, id: string) => void
+  resolveTitle?: (type: ReferenceType, id: string) => string | undefined
+}) {
+  const { onReferenceClick, resolveTitle } = options
+
+  const CitationLinkComponent = ({
+    href,
+    children,
+    ...props
+  }: React.AnchorHTMLAttributes<HTMLAnchorElement> & {
+    href?: string
+    children?: React.ReactNode
+  }) => {
+    if (href?.startsWith('#ref-')) {
+      // Parse: #ref-source-abc123 → type=source, id=abc123
+      const parts = href.substring(5).split('-')
+      const type = parts[0] as ReferenceType
+      const id = parts.slice(1).join('-')
+
+      const text = React.Children.toArray(children).join('')
+      const number = Number.parseInt(text, 10)
+
+      if (Number.isFinite(number)) {
+        return (
+          <Citation
+            number={number}
+            type={type}
+            id={id}
+            title={resolveTitle?.(type, id)}
+            onClick={onReferenceClick}
+          />
+        )
+      }
+
+      // Non-numeric link text: keep the legacy plain-button rendering
+      return (
+        <button
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            onReferenceClick(type, id)
+          }}
+          className="text-primary hover:underline cursor-pointer inline font-medium"
+          type="button"
+        >
+          {children}
+        </button>
+      )
+    }
+
+    // Regular link - open in new tab
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" {...props} className="text-primary hover:underline">
+        {children}
+      </a>
+    )
+  }
+
+  CitationLinkComponent.displayName = 'CitationLinkComponent'
+  return CitationLinkComponent
 }

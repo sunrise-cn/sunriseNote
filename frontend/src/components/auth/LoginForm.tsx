@@ -7,9 +7,10 @@ import { useAuthStore } from '@/lib/stores/auth-store'
 import { getConfig } from '@/lib/config'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { AlertCircle } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { AlertCircle, Lock, Sparkles } from 'lucide-react'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
+import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useTranslation } from '@/lib/hooks/use-translation'
 
 export function LoginForm() {
@@ -80,17 +81,24 @@ export function LoginForm() {
   // If we still don't know if auth is required (connection error), show error
   if (authRequired === null) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="text-center">
-            <CardTitle>{t('common.connectionError')}</CardTitle>
-            <CardDescription>
-              {t('common.unableToConnect')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-4">
-              <div className="flex items-start gap-2 text-red-600 text-sm">
+      <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
+        <div className="absolute right-4 top-4">
+          <LanguageToggle />
+        </div>
+        <Card className="w-full max-w-sm rounded-2xl shadow-lg">
+          <CardContent className="p-8">
+            <div className="flex flex-col items-center text-center">
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
+                <Sparkles className="h-5 w-5" />
+              </div>
+              <h1 className="mt-3.5 text-xl font-bold">{t('common.connectionError')}</h1>
+              <p className="mt-1.5 text-sm text-muted-foreground">
+                {t('common.unableToConnect')}
+              </p>
+            </div>
+
+            <div className="mt-6 space-y-4">
+              <div className="flex items-start gap-2 text-destructive text-sm">
                 <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
                 <div className="flex-1">
                   {error || t('auth.connectErrorHint')}
@@ -114,7 +122,7 @@ export function LoginForm() {
 
               <Button
                 onClick={() => window.location.reload()}
-                className="w-full"
+                className="w-full h-11"
               >
                 {t('common.retryConnection')}
               </Button>
@@ -138,28 +146,38 @@ export function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
-        <CardHeader className="text-center">
-          <CardTitle>{t('auth.loginTitle')}</CardTitle>
-          <CardDescription>
-            {t('auth.loginDesc')}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
+    <div className="relative min-h-screen flex items-center justify-center bg-background p-4">
+      <div className="absolute right-4 top-4">
+        <LanguageToggle />
+      </div>
+      <Card className="w-full max-w-sm rounded-2xl shadow-lg">
+        <CardContent className="p-8">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-md">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <h1 className="mt-3.5 text-xl font-bold">{t('auth.loginTitle')}</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {t('auth.slogan', '你的隐私优先 AI 研究助手')}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="mt-7 space-y-3.5">
+            <div className="relative">
+              <Lock className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 type="password"
                 placeholder={t('auth.passwordPlaceholder')}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 disabled={isLoading}
+                className="h-11 pl-10"
+                aria-label={t('auth.passwordPlaceholder')}
               />
             </div>
 
             {error && (
-              <div className="flex items-center gap-2 text-red-600 text-sm">
+              <div className="flex items-center gap-2 text-destructive text-sm">
                 <AlertCircle className="h-4 w-4" />
                 {error}
               </div>
@@ -167,19 +185,19 @@ export function LoginForm() {
 
             <Button
               type="submit"
-              className="w-full"
+              className="w-full h-11"
               disabled={isLoading || !password.trim()}
             >
               {isLoading ? t('auth.signingIn') : t('auth.signIn')}
             </Button>
-
-            {configInfo && (
-              <div className="text-xs text-center text-muted-foreground pt-2 border-t">
-                <div>{t('common.version')} {configInfo.version}</div>
-                <div className="font-mono text-[10px]">{configInfo.apiUrl}</div>
-              </div>
-            )}
           </form>
+
+          {configInfo && (
+            <div className="mt-6 border-t pt-4 text-center text-xs text-muted-foreground">
+              <div>{t('common.version')} {configInfo.version}</div>
+              <div className="font-mono text-[10px]">{configInfo.apiUrl}</div>
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

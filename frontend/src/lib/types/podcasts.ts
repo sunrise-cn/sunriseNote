@@ -62,6 +62,7 @@ export interface PodcastEpisode {
   created?: string | null
   job_status?: EpisodeStatus | null
   error_message?: string | null
+  notebook_id?: string | null
 }
 
 export interface PodcastGenerationRequest {

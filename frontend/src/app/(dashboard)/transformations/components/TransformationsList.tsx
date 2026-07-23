@@ -62,7 +62,7 @@ export function TransformationsList({ transformations, isLoading, onPlayground }
           </Button>
         </div>
 
-        <div className="space-y-4">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
           {transformations.map((transformation) => (
             <TransformationCard
               key={transformation.id}

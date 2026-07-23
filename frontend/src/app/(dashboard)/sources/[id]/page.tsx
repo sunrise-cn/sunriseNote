@@ -25,24 +25,23 @@ export default function SourceDetailPage() {
   }, [navigation, router])
 
   return (
-    <div className="flex flex-col h-screen">
+    <div className="flex h-screen flex-col">
       {/* Back button */}
-      <div className="pt-6 pb-4 px-6">
+      <div className="px-6 pt-4">
         <Button
           variant="ghost"
           size="sm"
           onClick={handleBack}
-          className="mb-4"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
           {navigation.getReturnLabel()}
         </Button>
       </div>
 
-      {/* Main content: Source detail + Chat */}
-      <div className="flex-1 grid gap-6 lg:grid-cols-[2fr_1fr] overflow-hidden px-6">
+      {/* Main content: source content (55%) + source chat (45%) */}
+      <div className="grid min-h-0 flex-1 gap-4 p-4 md:px-6 md:pb-6 lg:grid-cols-[55fr_45fr]">
         {/* Left column - Source detail */}
-        <div className="overflow-y-auto px-4 pb-6">
+        <div className="min-h-0 overflow-y-auto">
           <SourceDetailContent
             sourceId={sourceId}
             showChatButton={false}
@@ -51,7 +50,7 @@ export default function SourceDetailPage() {
         </div>
 
         {/* Right column - Chat */}
-        <div className="overflow-y-auto px-4 pb-6">
+        <div className="min-h-0 overflow-y-auto">
           <ChatPanel
             messages={chat.messages}
             isStreaming={chat.isStreaming}

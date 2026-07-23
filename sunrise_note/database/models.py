@@ -472,6 +472,7 @@ class Episode(Base):
     command: Mapped[Optional[str]] = mapped_column(sa.Text, index=True)
     content: Mapped[Optional[str]] = mapped_column(sa.Text)
     audio_file: Mapped[Optional[str]] = mapped_column(sa.Text)
+    notebook_id: Mapped[Optional[str]] = mapped_column(sa.Text, index=True)
     created: Mapped[datetime] = mapped_column(
         sa.DateTime(timezone=True), server_default=func.now()
     )

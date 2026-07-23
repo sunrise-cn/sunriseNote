@@ -9,6 +9,7 @@ import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import { ModalProvider } from '@/components/providers/ModalProvider'
 import { CreateDialogsProvider } from '@/lib/hooks/use-create-dialogs'
 import { CommandPalette } from '@/components/common/CommandPalette'
+import { PlayerBar } from '@/components/player/PlayerBar'
 
 export default function DashboardLayout({
   children,
@@ -57,6 +58,8 @@ export default function DashboardLayout({
         {children}
         <ModalProvider />
         <CommandPalette />
+        {/* Global player lives at layout level so route changes never unmount <audio> (review E-1) */}
+        <PlayerBar />
       </CreateDialogsProvider>
     </ErrorBoundary>
   )

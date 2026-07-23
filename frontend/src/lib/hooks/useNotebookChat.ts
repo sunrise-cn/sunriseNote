@@ -287,16 +287,15 @@ export function useNotebookChat({ notebookId, sources, notes, contextSelections 
     }
   }, [currentSessionId, updateSessionMutation])
 
-  // Update token/char counts when context selections change
+  // Update token/char counts when context selections change.
+  // Debounced (500ms) so rapid toggle bursts collapse into one buildContext call.
   useEffect(() => {
-    const updateContextCounts = async () => {
-      try {
-        await buildContext()
-      } catch (error) {
+    const timer = setTimeout(() => {
+      buildContext().catch((error) => {
         console.error('Error updating context counts:', error)
-      }
-    }
-    updateContextCounts()
+      })
+    }, 500)
+    return () => clearTimeout(timer)
   }, [buildContext])
 
   return {

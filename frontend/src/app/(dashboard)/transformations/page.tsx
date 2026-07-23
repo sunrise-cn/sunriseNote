@@ -28,34 +28,31 @@ export default function TransformationsPage() {
       <div className="flex-1 overflow-y-auto">
         <div className="p-6 space-y-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <h1 className="text-2xl font-bold">{t('transformations.title')}</h1>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-semibold">{t('transformations.title')}</h1>
+              <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} aria-label={t('common.refresh')}>
                 <RefreshCw className="h-4 w-4" />
-            </Button>
+              </Button>
+            </div>
           </div>
-        </div>
 
-        <div className="max-w-5xl">
+        <div>
           <p className="text-muted-foreground">
             {t('transformations.desc')}
           </p>
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('transformations.workspace')}</p>
-            <TabsList aria-label={t('common.accessibility.transformationViews')} className="w-full max-w-xl">
-              <TabsTrigger value="transformations" className="flex items-center gap-2">
-                <Wand2 className="h-4 w-4" />
-                {t('transformations.title')}
-              </TabsTrigger>
-              <TabsTrigger value="playground" className="flex items-center gap-2">
-                <Play className="h-4 w-4" />
-                {t('transformations.playground')}
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          <TabsList aria-label={t('common.accessibility.transformationViews')}>
+            <TabsTrigger value="transformations" className="flex items-center gap-2">
+              <Wand2 className="h-4 w-4" />
+              {t('transformations.title')}
+            </TabsTrigger>
+            <TabsTrigger value="playground" className="flex items-center gap-2">
+              <Play className="h-4 w-4" />
+              {t('transformations.playground')}
+            </TabsTrigger>
+          </TabsList>
           
           <TabsContent value="transformations" className="space-y-6">
             <DefaultPromptEditor />

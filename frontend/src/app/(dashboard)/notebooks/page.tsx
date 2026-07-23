@@ -51,14 +51,14 @@ export default function NotebooksPage() {
     <AppShell>
       <div className="flex-1 overflow-y-auto">
         <div className="p-6 space-y-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <h1 className="text-2xl font-bold">{t('notebooks.title')}</h1>
-            <Button variant="outline" size="sm" onClick={() => refetch()}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl font-semibold">{t('notebooks.title')}</h1>
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => refetch()} aria-label={t('common.refresh')}>
               <RefreshCw className="h-4 w-4" />
             </Button>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-3">
             <Input
               id="notebook-search"
               name="notebook-search"
@@ -75,21 +75,22 @@ export default function NotebooksPage() {
             </Button>
           </div>
         </div>
-        
+
         <div className="space-y-8">
-          <NotebookList 
-            notebooks={filteredActive} 
+          <NotebookList
+            notebooks={filteredActive}
             isLoading={isLoading}
             title={t('notebooks.activeNotebooks')}
             emptyTitle={isSearching ? t('common.noMatches') : undefined}
             emptyDescription={isSearching ? t('common.tryDifferentSearch') : undefined}
             onAction={!isSearching ? () => setCreateDialogOpen(true) : undefined}
             actionLabel={!isSearching ? t('notebooks.newNotebook') : undefined}
+            onCreateClick={!isSearching ? () => setCreateDialogOpen(true) : undefined}
           />
-          
-          {hasArchived && (
-            <NotebookList 
-              notebooks={filteredArchived} 
+
+          {hasArchived && !isSearching && (
+            <NotebookList
+              notebooks={filteredArchived}
               isLoading={false}
               title={t('notebooks.archivedNotebooks')}
               collapsible

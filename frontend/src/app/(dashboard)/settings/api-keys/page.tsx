@@ -137,10 +137,10 @@ const TYPE_ICONS: Record<ModelType, React.ReactNode> = {
 }
 
 const TYPE_COLORS: Record<ModelType, string> = {
-  language: 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300',
-  embedding: 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300',
-  text_to_speech: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300',
-  speech_to_text: 'bg-teal-100 text-teal-700 dark:bg-teal-900/30 dark:text-teal-300',
+  language: 'bg-primary/10 text-primary',
+  embedding: 'bg-secondary text-secondary-foreground',
+  text_to_speech: 'bg-accent text-accent-foreground',
+  speech_to_text: 'bg-muted text-muted-foreground',
 }
 
 const TYPE_COLOR_INACTIVE = 'bg-muted text-muted-foreground opacity-50'
@@ -851,7 +851,7 @@ function CredentialItem({
           <div className="flex items-center gap-1 shrink-0">
             {testResult && (
               testResult.success
-                ? <Check className="h-4 w-4 text-emerald-500" />
+                ? <Check className="h-4 w-4 text-primary" />
                 : <X className="h-4 w-4 text-destructive" />
             )}
             <Button
@@ -888,10 +888,10 @@ function CredentialItem({
 
         {/* Decryption error warning */}
         {credential.decryption_error && (
-          <Alert className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/20">
-            <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-            <AlertTitle className="text-amber-800 dark:text-amber-200">{t('apiKeys.decryptionError')}</AlertTitle>
-            <AlertDescription className="text-amber-700 dark:text-amber-300 text-sm">
+          <Alert variant="destructive">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>{t('apiKeys.decryptionError')}</AlertTitle>
+            <AlertDescription className="text-sm">
               {t('apiKeys.decryptionErrorDescription')}
             </AlertDescription>
           </Alert>
@@ -1045,7 +1045,7 @@ function ProviderSection({
           </div>
           <div className="flex items-center gap-2">
             {hasCredentials ? (
-              <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-900/30 dark:text-emerald-300">
+              <Badge className="bg-primary/10 text-primary hover:bg-primary/10">
                 <Check className="mr-1 h-3 w-3" />
                 {t('apiKeys.configured')}
               </Badge>
@@ -1396,11 +1396,11 @@ export default function ApiKeysPage() {
 
           {/* Encryption warning */}
           {!encryptionReady && (
-            <Alert className="border-red-500/50 bg-red-50 dark:bg-red-950/20">
-              <ShieldAlert className="h-4 w-4 text-red-600 dark:text-red-400" />
-              <AlertTitle className="text-red-800 dark:text-red-200">{t('apiKeys.encryptionRequired')}</AlertTitle>
-              <AlertDescription className="text-red-700 dark:text-red-300">
-                <code className="text-xs bg-red-100 dark:bg-red-900/30 px-1 py-0.5 rounded">
+            <Alert variant="destructive">
+              <ShieldAlert className="h-4 w-4" />
+              <AlertTitle>{t('apiKeys.encryptionRequired')}</AlertTitle>
+              <AlertDescription>
+                <code className="text-xs bg-destructive/10 px-1 py-0.5 rounded">
                   {t('apiKeys.encryptionRequiredDescription')}
                 </code>
               </AlertDescription>

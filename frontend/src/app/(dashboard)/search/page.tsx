@@ -14,7 +14,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
-import { Search, ChevronDown, AlertCircle, Settings, Save, MessageCircleQuestion } from 'lucide-react'
+import { Search, ChevronDown, AlertCircle, Settings, Save, MessageCircleQuestion, FileText, StickyNote, Lightbulb } from 'lucide-react'
 import { useSearch } from '@/lib/hooks/use-search'
 import { useAsk } from '@/lib/hooks/use-ask'
 import { useModelDefaults, useModels } from '@/lib/hooks/use-models'
@@ -77,6 +77,36 @@ export default function SearchPage() {
   }
 
   const hasEmbeddingModel = !!modelDefaults?.default_embedding_model
+
+  // Group results by parent type (来源/笔记/见解). Counts reflect displayed items
+  // only — the backend total_count is not a real total (review P2), so the UI
+  // never shows it as an exact number.
+  const searchData = searchMutation.data
+  const resultGroups = useMemo(() => {
+    if (!searchData) {
+      return []
+    }
+    type SearchResultItem = (typeof searchData.results)[number]
+    const groups = [
+      { key: 'source', label: t('searchPage.groups.sources', '来源'), icon: <FileText className="h-4 w-4" />, items: [] as SearchResultItem[] },
+      { key: 'note', label: t('searchPage.groups.notes', '笔记'), icon: <StickyNote className="h-4 w-4" />, items: [] as SearchResultItem[] },
+      { key: 'source_insight', label: t('searchPage.groups.insights', '见解'), icon: <Lightbulb className="h-4 w-4" />, items: [] as SearchResultItem[] },
+    ]
+    for (const result of searchData.results) {
+      // Parse type from parent_id (format: "source:id" or "note:id" or "source_insight:id")
+      // Handle null parent_id gracefully (orphaned records)
+      if (!result.parent_id) {
+        console.warn('Search result with null parent_id:', result)
+        continue
+      }
+      const [type] = result.parent_id.split(':')
+      const group = groups.find((g) => g.key === type)
+      if (group) {
+        group.items.push(result)
+      }
+    }
+    return groups.filter((g) => g.items.length > 0)
+  }, [searchData, t])
 
   // Track if we've already auto-triggered from URL params
   const hasAutoTriggeredRef = useRef(false)
@@ -162,19 +192,16 @@ export default function SearchPage() {
         <h1 className="text-xl md:text-2xl font-bold mb-4 md:mb-6">{t('searchPage.askAndSearch')}</h1>
 
         <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as 'ask' | 'search')} className="w-full space-y-6">
-          <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t('searchPage.chooseAMode')}</p>
-            <TabsList aria-label={t('common.accessibility.searchKB')} className="w-full max-w-xl">
-              <TabsTrigger value="ask">
-                <MessageCircleQuestion className="h-4 w-4" />
-                {t('searchPage.askBeta')}
-              </TabsTrigger>
-              <TabsTrigger value="search">
-                <Search className="h-4 w-4" />
-                {t('searchPage.search')}
-              </TabsTrigger>
-            </TabsList>
-          </div>
+          <TabsList aria-label={t('common.accessibility.searchKB')}>
+            <TabsTrigger value="ask">
+              <MessageCircleQuestion className="h-4 w-4" />
+              {t('searchPage.askBeta')}
+            </TabsTrigger>
+            <TabsTrigger value="search">
+              <Search className="h-4 w-4" />
+              {t('searchPage.search')}
+            </TabsTrigger>
+          </TabsList>
 
           <TabsContent value="ask" className="mt-6">
             <Card>
@@ -210,7 +237,7 @@ export default function SearchPage() {
 
                 {/* Models Display */}
                 {!hasEmbeddingModel ? (
-                  <div className="flex items-center gap-2 p-3 text-sm text-amber-600 dark:text-amber-500 bg-amber-50 dark:bg-amber-950/20 rounded-md">
+                  <div className="flex items-center gap-2 rounded-md border border-primary/20 bg-primary/5 p-3 text-sm text-primary">
                     <AlertCircle className="h-4 w-4" />
                     <span>{t('searchPage.noEmbeddingModel')}</span>
                   </div>
@@ -358,7 +385,7 @@ export default function SearchPage() {
                   <div className="space-y-2" role="group" aria-labelledby="search-type-label">
                     <span id="search-type-label" className="text-sm font-medium leading-none">{t('searchPage.searchType')}</span>
                     {!hasEmbeddingModel && (
-                      <div className="flex items-center gap-2 text-sm text-amber-600 dark:text-amber-500">
+                      <div className="flex items-center gap-2 text-sm text-primary">
                         <AlertCircle className="h-4 w-4" />
                         <span>{t('searchPage.vectorSearchWarning')}</span>
                       </div>
@@ -425,10 +452,10 @@ export default function SearchPage() {
 
                 {/* Search Results */}
                 {searchMutation.data && (
-                  <div className="mt-6 space-y-3">
+                  <div className="mt-6 space-y-4">
                     <div className="flex items-center justify-between">
                       <h3 className="text-sm font-medium">
-                        {t('searchPage.resultsFound').replace('{count}', searchMutation.data.total_count.toString())}
+                        {t('searchPage.searchResultsFor').replace('{query}', searchQuery)}
                       </h3>
                       <Badge variant="outline">{searchMutation.data.search_type === 'text' ? t('searchPage.textSearch') : t('searchPage.vectorSearch')}</Badge>
                     </div>
@@ -440,53 +467,60 @@ export default function SearchPage() {
                         </CardContent>
                       </Card>
                     ) : (
-                      <div className="space-y-2">
-                        {searchMutation.data.results.map((result, index) => {
-                          // Parse type from parent_id (format: "source:id" or "note:id" or "source_insight:id")
-                          // Handle null parent_id gracefully (orphaned records)
-                          if (!result.parent_id) {
-                            console.warn('Search result with null parent_id:', result)
-                            return null
-                          }
-                          const [type, id] = result.parent_id.split(':')
-                          const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
+                      resultGroups.map((group) => (
+                        <div key={group.key} className="space-y-2">
+                          <div className="flex items-center gap-2 px-1 text-sm font-semibold">
+                            {group.label}
+                            <span className="rounded-md bg-muted px-1.5 py-0.5 text-[11px] font-normal text-muted-foreground">
+                              {group.items.length}
+                            </span>
+                          </div>
+                          <div className="divide-y overflow-hidden rounded-xl border bg-card">
+                            {group.items.map((result, index) => {
+                              const [, id] = result.parent_id!.split(':')
+                              const type = group.key
+                              const modalType = type === 'source_insight' ? 'insight' : type as 'source' | 'note' | 'insight'
 
-                          return (
-                          <Card key={index}>
-                            <CardContent className="pt-4">
-                              <div className="flex items-start justify-between gap-4">
-                                <div className="flex-1">
-                                  <button
-                                    onClick={() => openModal(modalType, id)}
-                                    className="text-primary hover:underline font-medium"
-                                  >
-                                    {result.title}
-                                  </button>
-                                  <Badge variant="secondary" className="ml-2">
-                                    {result.final_score.toFixed(2)}
-                                  </Badge>
+                              return (
+                                <div key={index} className="px-4 py-3 transition-colors hover:bg-muted/40">
+                                  <div className="flex items-center gap-3">
+                                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                                      {group.icon}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <button
+                                        onClick={() => openModal(modalType, id)}
+                                        className="block max-w-full truncate text-left text-sm font-medium text-primary hover:underline"
+                                      >
+                                        {result.title}
+                                      </button>
+                                    </div>
+                                    <Badge variant="secondary" className="shrink-0">
+                                      {result.final_score.toFixed(2)}
+                                    </Badge>
+                                  </div>
+
+                                  {result.matches && result.matches.length > 0 && (
+                                    <Collapsible className="mt-2 pl-11">
+                                      <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
+                                        <ChevronDown className="h-4 w-4" />
+                                        {t('searchPage.matches').replace('{count}', result.matches.length.toString())}
+                                      </CollapsibleTrigger>
+                                      <CollapsibleContent className="mt-2 space-y-1">
+                                        {result.matches.map((match, i) => (
+                                          <div key={i} className="text-sm pl-6 py-1 border-l-2 border-muted">
+                                            {match}
+                                          </div>
+                                        ))}
+                                      </CollapsibleContent>
+                                    </Collapsible>
+                                  )}
                                 </div>
-                              </div>
-
-                              {result.matches && result.matches.length > 0 && (
-                                <Collapsible className="mt-3">
-                                  <CollapsibleTrigger className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground">
-                                    <ChevronDown className="h-4 w-4" />
-                                    {t('searchPage.matches').replace('{count}', result.matches.length.toString())}
-                                  </CollapsibleTrigger>
-                                  <CollapsibleContent className="mt-2 space-y-1">
-                                    {result.matches.map((match, i) => (
-                                      <div key={i} className="text-sm pl-6 py-1 border-l-2 border-muted">
-                                        {match}
-                                      </div>
-                                    ))}
-                                  </CollapsibleContent>
-                                </Collapsible>
-                              )}
-                            </CardContent>
-                          </Card>
-                        )})}
-                      </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      ))
                     )}
                   </div>
                 )}

@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, useCallback, useMemo, useId } from 'react'
+import { create } from 'zustand'
 import { useRouter } from 'next/navigation'
 import { useCreateDialogs } from '@/lib/hooks/use-create-dialogs'
 import { useNotebooks } from '@/lib/hooks/use-notebooks'
@@ -55,6 +56,23 @@ const getThemeItems = (t: TFunction) => [
   { name: t('common.system'), value: 'system' as const, icon: Monitor, keywords: ['auto', 'default'] },
 ]
 
+interface CommandPaletteState {
+  open: boolean
+  setOpen: (open: boolean) => void
+  toggle: () => void
+}
+
+/**
+ * External open-state for the palette. The TopNav search trigger and the
+ * global ⌘K / Ctrl+K listener (also in TopNav) drive the palette through this
+ * store, so the dialog itself stays mounted once at the layout level.
+ */
+export const useCommandPalette = create<CommandPaletteState>()((set) => ({
+  open: false,
+  setOpen: (open) => set({ open }),
+  toggle: () => set((state) => ({ open: !state.open })),
+}))
+
 export function CommandPalette() {
   const { t } = useTranslation()
   const commandInputId = useId()
@@ -62,37 +80,13 @@ export function CommandPalette() {
   const createItems = useMemo(() => getCreateItems(t), [t])
   const themeItems = useMemo(() => getThemeItems(t), [t])
   
-  const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
+  const open = useCommandPalette((state) => state.open)
+  const setOpen = useCommandPalette((state) => state.setOpen)
   const router = useRouter()
   const { openSourceDialog, sunriseNoteDialog, openPodcastDialog } = useCreateDialogs()
   const { setTheme } = useTheme()
   const { data: notebooks, isLoading: notebooksLoading } = useNotebooks(false)
-
-  // Global keyboard listener for ⌘K / Ctrl+K
-  useEffect(() => {
-    const down = (e: KeyboardEvent) => {
-      // Skip if focus is inside editable elements
-      const target = e.target as HTMLElement | null
-      if (
-        target &&
-        (target.isContentEditable ||
-          ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-      ) {
-        return
-      }
-
-      if (e.key === 'k' && (e.metaKey || e.ctrlKey)) {
-        e.preventDefault()
-        e.stopPropagation()
-        setOpen((open) => !open)
-      }
-    }
-
-    // Use capture phase to intercept before other handlers
-    document.addEventListener('keydown', down, true)
-    return () => document.removeEventListener('keydown', down, true)
-  }, [])
 
   // Reset query when dialog closes
   useEffect(() => {
@@ -106,7 +100,7 @@ export function CommandPalette() {
     setQuery('')
     // Use setTimeout to ensure dialog closes before action
     setTimeout(callback, 0)
-  }, [])
+  }, [setOpen])
 
   const handleNavigate = useCallback((href: string) => {
     handleSelect(() => router.push(href))

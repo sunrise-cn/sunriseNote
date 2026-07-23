@@ -29,6 +29,7 @@ class PodcastEpisodeResponse(BaseModel):
     created: Optional[str] = None
     job_status: Optional[str] = None
     error_message: Optional[str] = None
+    notebook_id: Optional[str] = None
 
 
 def _resolve_audio_path(audio_file: str) -> Path:
@@ -129,6 +130,7 @@ async def list_podcast_episodes():
                     created=str(episode.created) if episode.created else None,
                     job_status=job_status,
                     error_message=error_message,
+                    notebook_id=episode.notebook_id,
                 )
             )
 
@@ -180,6 +182,7 @@ async def get_podcast_episode(episode_id: str):
             created=str(episode.created) if episode.created else None,
             job_status=job_status,
             error_message=error_message,
+            notebook_id=episode.notebook_id,
         )
 
     except Exception as e:
@@ -255,6 +258,7 @@ async def retry_podcast_episode(episode_id: str):
             episode_profile_name=ep_profile_name,
             speaker_profile_name=sp_profile_name,
             episode_name=episode_name,
+            notebook_id=episode.notebook_id,
             content=content,
         )
 
